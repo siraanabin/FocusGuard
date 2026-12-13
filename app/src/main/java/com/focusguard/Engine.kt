@@ -221,6 +221,10 @@ class FocusAccessibilityService : AccessibilityService() {
         val i = Intent(this, LockActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         if (blockedPkg != null) i.putExtra("blocked", blockedPkg)
-        try { startActivity(i) } catch (_: Exception) {}
+        // MIUI/HyperOS blocks background activity launches; go Home first.
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            try { startActivity(i) } catch (_: Exception) {}
+        }, 350)
     }
 }
