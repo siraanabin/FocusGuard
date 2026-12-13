@@ -124,6 +124,8 @@ private val AccentDim = Color(0xFF1E5B4D)
 private val Muted = Color(0xFF9AA5A1)
 private val ScreenPadding = 18.dp
 private val SectionGap = 14.dp
+private val InnerGap = 12.dp
+private val SmallGap = 8.dp
 
 @Composable
 fun FocusGuardTheme(content: @Composable () -> Unit) {

@@ -229,9 +229,9 @@ object Prefs {
                 .putLong("step_baseline", baseline)
                 .apply()
         }
-        val today = (cumulative - baseline).toInt().coerceAtLeast(0)
-        prefs.edit().putInt("steps_today_last", today).apply()
-        return today
+        val steps = (cumulative - baseline).toInt().coerceAtLeast(0)
+        prefs.edit().putInt("steps_today_last", steps).apply()
+        return steps
     }
 
     // ---- Lock history / stats (real stored sessions only) ----
