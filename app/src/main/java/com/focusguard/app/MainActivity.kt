@@ -204,6 +204,8 @@ private fun HomeScreen() {
     var strict by remember { mutableStateOf(Prefs.strictMode(context)) }
     var showPinStop by remember { mutableStateOf(false) }
     var lockDurationMinutes by remember { mutableIntStateOf(60) }
+    var customLockMinutes by remember { mutableStateOf("") }
+    var lockInputError by remember { mutableStateOf<String?>(null) }
     var showLockWarning by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
@@ -345,8 +347,13 @@ private fun HomeScreen() {
                     Row(horizontalArrangement = Arrangement.spacedBy(SmallGap)) {
                         row.forEach { minutes ->
                             FilterChip(
-                                selected = lockDurationMinutes == minutes,
-                                onClick = { lockDurationMinutes = minutes },
+                                selected = customLockMinutes.isEmpty() &&
+                                    lockDurationMinutes == minutes,
+                                onClick = {
+                                    lockDurationMinutes = minutes
+                                    customLockMinutes = ""
+                                    lockInputError = null
+                                },
                                 label = {
                                     Text(
                                         if (minutes < 60) "${minutes}m"
@@ -359,13 +366,54 @@ private fun HomeScreen() {
                     Spacer(Modifier.height(SmallGap))
                 }
                 Spacer(Modifier.height(SmallGap))
+                OutlinedTextField(
+                    value = customLockMinutes,
+                    onValueChange = { input ->
+                        // Digits only, max 4 (1440). Any value 1..1440.
+                        val digits = input.filter { it.isDigit() }.take(4)
+                        customLockMinutes = digits
+                        val parsed = digits.toIntOrNull()
+                        when {
+                            digits.isEmpty() -> lockInputError = null
+                            parsed == null || parsed < 1 ->
+                                lockInputError = "Enter at least 1 minute."
+                            parsed > Prefs.MAX_PHONE_LOCK_MINUTES ->
+                                lockInputError =
+                                    "Maximum is 1440 minutes (24 hours)."
+                            else -> {
+                                lockDurationMinutes = parsed
+                                lockInputError = null
+                            }
+                        }
+                    },
+                    label = { Text("Custom time (minutes)") },
+                    placeholder = { Text("e.g. 1, 2, 45, 90") },
+                    singleLine = true,
+                    isError = lockInputError != null,
+                    supportingText = {
+                        Text(
+                            lockInputError
+                                ?: "1 to 1440 minutes (max 24 hours). " +
+                                "Leave empty to use a preset above."
+                        )
+                    },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(SmallGap))
                 Button(
                     onClick = {
-                        if (!accessibilityOn) {
-                            message = "Phone lock needs the Accessibility service — " +
-                                "turn it on in the Setup tab first."
-                        } else {
-                            showLockWarning = true
+                        when {
+                            !accessibilityOn ->
+                                message = "Phone lock needs the Accessibility service — " +
+                                    "turn it on in the Setup tab first."
+                            lockInputError != null ->
+                                message = lockInputError
+                            customLockMinutes.isNotEmpty() &&
+                                (customLockMinutes.toIntOrNull() ?: 0) !in
+                                1..Prefs.MAX_PHONE_LOCK_MINUTES ->
+                                message = "Enter 1 to 1440 minutes (max 24 hours)."
+                            else -> showLockWarning = true
                         }
                     },
                     modifier = Modifier
@@ -403,8 +451,17 @@ private fun HomeScreen() {
             text = {
                 Text(
                     "Duration: " +
-                        (if (lockDurationMinutes < 60) "$lockDurationMinutes minutes"
-                        else "${lockDurationMinutes / 60} hour(s)") +
+                        when {
+                            lockDurationMinutes < 60 ->
+                                "$lockDurationMinutes minute(s)"
+                            lockDurationMinutes % 60 == 0 ->
+                                "${lockDurationMinutes / 60} hour(s) " +
+                                    "($lockDurationMinutes minutes)"
+                            else ->
+                                "${lockDurationMinutes / 60}h " +
+                                    "${lockDurationMinutes % 60}m " +
+                                    "($lockDurationMinutes minutes)"
+                        } +
                         "\nEnds: ${formatEndTime(endAt)}" +
                         "\n\nThere is NO PIN exit. Turning the screen on will " +
                         "turn it straight back off until the timer ends. " +
@@ -1014,7 +1071,7 @@ private fun isAccessibilityEnabled(context: Context): Boolean {
 private fun formatEndTime(epochMillis: Long): String =
     Instant.ofEpochMilli(epochMillis)
         .atZone(ZoneId.systemDefault())
-        .format(DateTimeFormatter.ofPattern("EEE d MMM, h:mm a", Locale.ENGLISH))
+        .format(DateTimeFormatter.ofPattern("EEE d MMM, h:mm:ss a", Locale.ENGLISH))
 
 private fun formatMinutes(minutes: Int): String =
     "%02d:%02d".format(minutes / 60, minutes % 60)

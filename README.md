@@ -10,7 +10,7 @@ your health. Kotlin + Jetpack Compose, minSdk 29 (Android 10+).
   (overnight windows like 22:00–07:00 work). Optional **Strict mode**:
   stopping a session early — or editing the blocked list during one —
   requires your PIN.
-- **Phone lock** — for a chosen duration (15m–24h, **hard-capped at
+- **Phone lock** — for a preset or custom duration (1–1440 minutes, e.g. 1, 2, 45, 90; **hard-capped at
   24 hours in code**) turning the screen on turns it straight back off
   (`GLOBAL_ACTION_LOCK_SCREEN` from the Accessibility service). There is
   **no PIN exit**; a clear warning shows the duration and end time
