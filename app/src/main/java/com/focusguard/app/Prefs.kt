@@ -15,13 +15,13 @@ object Prefs {
         sp(context).getStringSet("blocked_apps", emptySet()) ?: emptySet()
 
     fun setBlockedApps(context: Context, apps: Set<String>) {
-        sp(context).edit().putStringSet("blocked_apps", apps).apply()
+        sp(context).edit().putStringSet("blocked_apps", apps).commit()
     }
 
     // ---- Focus session ----
     fun sessionEnd(context: Context): Long = sp(context).getLong("session_end", 0L)
     fun setSessionEnd(context: Context, end: Long) =
-        sp(context).edit().putLong("session_end", end).apply()
+        sp(context).edit().putLong("session_end", end).commit()
 
     fun sessionActive(context: Context): Boolean =
         sessionEnd(context) > System.currentTimeMillis()
@@ -37,7 +37,7 @@ object Prefs {
         sp(context).getBoolean("schedule_enabled", false)
 
     fun setScheduleEnabled(context: Context, value: Boolean) =
-        sp(context).edit().putBoolean("schedule_enabled", value).apply()
+        sp(context).edit().putBoolean("schedule_enabled", value).commit()
 
     /** Minutes from midnight. */
     fun scheduleStart(context: Context): Int = sp(context).getInt("schedule_start", 22 * 60)

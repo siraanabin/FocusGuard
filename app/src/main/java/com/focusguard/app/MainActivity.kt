@@ -267,6 +267,8 @@ private fun HomeScreen() {
                 Button(
                     onClick = {
                         when {
+                            !accessibilityOn ->
+                                message = "Blocker is off — turn on the Accessibility service in the Setup tab first, otherwise nothing will be blocked."
                             blockedCount == 0 ->
                                 message = "Pick at least one app in the Block tab first."
                             strict && !Prefs.hasPin(context) ->
