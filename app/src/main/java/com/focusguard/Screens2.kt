@@ -98,6 +98,38 @@ fun SettingsScreen(onSchedules: () -> Unit) {
             Tx("Xiaomi, Oppo, Realme, Infinix, Tecno: also enable Autostart for FocusGuard in the phone's own settings.", 12, C.Muted)
         }
         FgCard {
+            Tx("APP UPDATE", 12, C.Muted, FontWeight.SemiBold, spacing = 1.2f)
+            var updMsg by remember { mutableStateOf("Version " + Updater.currentVersion(ctx)) }
+            var updInfo by remember { mutableStateOf<Updater.UpdateInfo?>(null) }
+            var updPct by remember { mutableIntStateOf(-1) }
+            val scope = rememberCoroutineScope()
+            Tx(updMsg, 13, C.T2)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Check for update", false) {
+                    updMsg = "Checking…"
+                    scope.launch {
+                        try {
+                            val info = Updater.check(ctx)
+                            updInfo = info
+                            updMsg = if (info != null) "v${info.version} available" else "Up to date"
+                        } catch (e: Exception) { updMsg = "Check failed: ${e.message}" }
+                    }
+                }
+                updInfo?.let { info ->
+                    Chip(if (updPct >= 0) "Downloading $updPct%" else "Update now", true) {
+                        if (!Updater.canInstall(ctx)) Updater.openInstallPermissionSettings(ctx)
+                        else scope.launch {
+                            updPct = 0
+                            try {
+                                val apk = Updater.download(ctx, info) { updPct = it }
+                                Updater.openInstaller(ctx, apk)
+                            } catch (e: Exception) { updPct = -1; updMsg = "Download failed: ${e.message}" }
+                        }
+                    }
+                }
+            }
+        }
+        FgCard {
             Tx("LOCK BEHAVIOR", 12, C.Muted, FontWeight.SemiBold, spacing = 1.2f)
             SwitchRow("Do Not Disturb during lock", null, Store.dnd()) { Store.setDnd(it) }
             SwitchRow("Prevent uninstall during lock", if (Store.pendingOff("guard") > 0) "Turning off in ${hoursLeft("guard")}h" else "Device admin. Turning off takes 24h.", Store.guard()) { on ->
