@@ -1,0 +1,164 @@
+package com.focusguard
+import androidx.compose.foundation.shape.CircleShape
+import android.Manifest
+import android.content.*
+import android.net.Uri
+import android.os.*
+import android.provider.Settings
+import androidx.activity.*
+import androidx.activity.compose.*
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.*
+import kotlin.math.abs
+
+@Composable
+fun HomeScreen(onSchedules: () -> Unit) {
+    val ctx = LocalContext.current
+    Store.rev
+    val now by rememberNow(15000)
+    var total by rememberSaveable { mutableIntStateOf(90) }
+    var modeIdx by rememberSaveable { mutableIntStateOf(0) }
+    var note by rememberSaveable { mutableStateOf("") }
+    var noteOpen by rememberSaveable { mutableStateOf(false) }
+    val mode = Mode.entries[modeIdx]
+    val profile = Store.profile()
+    val col = modeColor(mode, profile)
+    val h = total / 60; val m = total % 60
+    fun setTotal(v: Int) { total = v.coerceIn(15, 480) }
+    val running = Store.isActive() && Store.mode() == Mode.APP
+    val noApps = mode == Mode.APP && Store.blocked(profile).isEmpty()
+    val a11y = Perm.accessibilityOn(ctx)
+    val canStart = a11y && !noApps && !Store.isActive()
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Tx("FocusGuard", 20, C.T1, FontWeight.Bold)
+            Spacer(Modifier.weight(1f))
+            val miss = Perm.missing(ctx)
+            if (miss > 0) {
+                Box(Modifier.clip(RoundedCornerShape(20.dp)).background(C.Amber.copy(alpha = .14f)).border(1.dp, C.Amber.copy(.5f), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Tx("$miss action needed", 12, C.Amber, FontWeight.SemiBold)
+                }
+                Spacer(Modifier.width(6.dp))
+            }
+            Box(Modifier.clip(RoundedCornerShape(20.dp)).background(C.Mint.copy(alpha = .12f)).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                Tx("${Store.streak()}d streak", 12, C.Mint, FontWeight.SemiBold)
+            }
+        }
+
+        if (running) {
+            FgCard {
+                Tx("APP BLOCK · ${Store.sessionProfile().uppercase()}", 12, col, FontWeight.SemiBold, spacing = 1f)
+                Spacer(Modifier.height(6.dp))
+                Tx(Fmt.timer(Store.remainingMs()), 40, C.T1, FontWeight.Bold, mono = true)
+                Tx("Unlocks at ${Fmt.clock(Store.endWall())}", 13, C.T2)
+                Spacer(Modifier.height(8.dp))
+                Chip("+15m", false, color = col) { Store.extendBy(15, 480) }
+            }
+            SafetyZone(allowUndo = true)
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Full Lock", mode == Mode.FULL, Modifier.weight(1f), C.Mint) { modeIdx = 0 }
+                Chip("App Block", mode == Mode.APP, Modifier.weight(1f), modeColor(Mode.APP, profile)) { modeIdx = 1 }
+            }
+            Tx(
+                if (mode == Mode.FULL) "Blocks the entire phone except ${Store.whitelist().size} whitelisted apps"
+                else "Blocks $profile apps only", 12, C.Muted
+            )
+            if (mode == Mode.APP) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Store.PROFILES.forEach { p -> Chip(p, p == profile, Modifier.weight(1f), col) { Store.setProfile(p) } }
+            }
+
+            FgCard {
+                Tx("LOCK DURATION", 12, C.Muted, FontWeight.SemiBold, spacing = 1.2f)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        WheelPicker((0..8).map { it.toString() }, h, { setTotal(it * 60 + m) })
+                        Tx("hours", 12, C.Muted)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        WheelPicker((0..59).map { "%02d".format(it) }, m, { setTotal(h * 60 + it) })
+                        Tx("minutes", 12, C.Muted)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Chip("−", false, Modifier.width(56.dp), col) { setTotal(total - 1) }
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                        Tx("Unlocks at ${Fmt.clock(now + total * 60000L)}", 13, C.T2)
+                    }
+                    Chip("+", false, Modifier.width(56.dp), col) { setTotal(total + 1) }
+                }
+            }
+
+            if (noteOpen) FgField(note, { note = it.take(60) }, "Why am I locking? (e.g. Finish thesis)")
+            else Box(Modifier.heightIn(min = 48.dp).clickable { noteOpen = true }, contentAlignment = Alignment.CenterStart) {
+                Tx("+ Add reason (optional)", 14, C.T2)
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(15 to "15m", 30 to "30m", 60 to "1h", 120 to "2h", 240 to "4h").forEach { (v, t) ->
+                    Chip(t, total == v, Modifier.weight(1f), col) { setTotal(v) }
+                }
+            }
+
+            PrimaryButton(if (mode == Mode.FULL) "Start Full Lock" else "Start App Block", col, canStart) {
+                Store.setLastTotal(total)
+                Store.startSession(total, mode, profile, note)
+                Perm.startService(ctx)
+                if (mode == Mode.FULL) ctx.startActivity(Intent(ctx, LockActivity::class.java))
+            }
+            if (!a11y) Tx("Enable the Accessibility service in Settings to start.", 12, C.Amber)
+            else if (noApps) Tx("Pick at least one app to block in the Block tab.", 12, C.Amber)
+        }
+
+        val nx = ScheduleEngine.next(Store.schedules())
+        FgCard(Modifier.clickable { onSchedules() }) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Tx("Schedules", 12, C.Muted, FontWeight.SemiBold, spacing = 1f)
+                    Tx(if (nx == null) "No schedule yet · tap to add" else "Next: ${nx.first.name} · ${Fmt.clock(nx.second)}", 14, C.T1)
+                    Tx("Emergency exits: ${Store.exitsLeft()} left · Resets Mon", 12, C.T2)
+                }
+                Tx("›", 22, C.Muted)
+            }
+        }
+    }
+}

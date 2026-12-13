@@ -1,0 +1,124 @@
+package com.focusguard
+import android.Manifest
+import android.content.*
+import android.net.Uri
+import android.os.*
+import android.provider.Settings
+import androidx.activity.*
+import androidx.activity.compose.*
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.*
+import kotlin.math.abs
+import androidx.compose.foundation.shape.CircleShape
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Store.init(this); Store.initDefaults(this)
+        handleQuick(intent)
+        setContent { FocusTheme { AppRoot() } }
+    }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); handleQuick(intent) }
+
+    private fun handleQuick(i: Intent?) {
+        if (i?.getBooleanExtra("quick", false) == true) {
+            i.removeExtra("quick")
+            if (!Store.isActive() && Perm.accessibilityOn(this)) {
+                Store.startSession(Store.lastTotal(), Mode.FULL, Store.profile(), "")
+                Perm.startService(this)
+                startActivity(Intent(this, LockActivity::class.java))
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        Store.touch()
+        if (Store.isActive()) {
+            Perm.startService(this)
+            if (Store.mode() == Mode.FULL) startActivity(Intent(this, LockActivity::class.java))
+        }
+    }
+}
+
+@Composable
+fun AppRoot() {
+    Store.rev
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var showSched by rememberSaveable { mutableStateOf(false) }
+    var onboard by remember { mutableStateOf(!Store.onboarded()) }
+    val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Store.touch() }
+    LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notif.launch(Manifest.permission.POST_NOTIFICATIONS) }
+    if (onboard) { Onboarding { Store.setOnboarded(); onboard = false }; return }
+
+    Column(Modifier.fillMaxSize().background(C.Canvas)) {
+        Box(Modifier.weight(1f)) {
+            if (showSched) SchedulesScreen { showSched = false }
+            else when (tab) {
+                0 -> HomeScreen { showSched = true }
+                1 -> BlockScreen()
+                2 -> StatsScreen()
+                else -> SettingsScreen { showSched = true }
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(C.Card).border(1.dp, C.Hair)) {
+            listOf("Home", "Block", "Stats", "Settings").forEachIndexed { i, t ->
+                val on = tab == i && !showSched
+                Column(
+                    Modifier.weight(1f).height(56.dp).clickable { tab = i; showSched = false },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+                ) {
+                    Box(Modifier.width(24.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (on) C.Mint else Color.Transparent))
+                    Spacer(Modifier.height(6.dp))
+                    Tx(t, 12, if (on) C.Mint else C.Muted, FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+
+    val sum = Store.summary()
+    if (sum != null) AlertDialog(
+        onDismissRequest = { Store.clearSummary() }, containerColor = C.Elev,
+        title = { Tx(if (sum.second) "Session complete" else "Session ended", 20, C.T1, FontWeight.Bold) },
+        text = {
+            Column {
+                Tx("Focused for ${Fmt.durShort(sum.first)}", 16, C.Mint, FontWeight.SemiBold)
+                if (sum.third) Tx("An emergency exit or override was used.", 13, C.Amber)
+                Tx("Streak: ${Store.streak()} days", 13, C.T2)
+            }
+        },
+        confirmButton = { TextAction("Done") { Store.clearSummary() } }
+    )
+}
