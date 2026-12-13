@@ -17,8 +17,17 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Watches only which app window comes to the front
@@ -50,6 +59,7 @@ class BlockerAccessibilityService : AccessibilityService() {
     private var countdownOverlay: View? = null
     private var countdownRemainingText: TextView? = null
     private var countdownOffInText: TextView? = null
+    private var countdownUnlocksText: TextView? = null
     private var graceDeadlineElapsed: Long = 0L
     private var emergencyHolding = false
     private var emergencyHoldStartElapsed: Long = 0L
@@ -227,7 +237,11 @@ class BlockerAccessibilityService : AccessibilityService() {
         countdownRemainingText?.text =
             "%d:%02d:%02d".format(totalSeconds / 3600, (totalSeconds % 3600) / 60, totalSeconds % 60)
         val offIn = ((msUntilOff + 999L) / 1000L).coerceAtLeast(1L)
-        countdownOffInText?.text = "Screen off in ${offIn}s"
+        countdownOffInText?.text = "▢  Screen off in ${offIn}s  ● ● ●"
+        val unlocks = Instant.ofEpochMilli(Prefs.phoneLockEnd(this))
+            .atZone(ZoneId.systemDefault())
+            .format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))
+        countdownUnlocksText?.text = "Unlocks $unlocks"
     }
 
     private fun showCountdownOverlay() {
@@ -235,104 +249,173 @@ class BlockerAccessibilityService : AccessibilityService() {
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
 
-        val remaining = TextView(this).apply {
-            textSize = 56f
-            setTextColor(Color.rgb(45, 212, 191))
-            gravity = Gravity.CENTER
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-        }
-        val offIn = TextView(this).apply {
-            textSize = 20f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-        }
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.rgb(11, 18, 32))
-            setPadding(dp(32), dp(32), dp(32), dp(32))
-            // Consume every touch: nothing underneath can be tapped
-            // during the delay, and there is no button/exit here.
-            setOnTouchListener { _, _ -> true }
-            addView(TextView(this@BlockerAccessibilityService).apply {
-                text = "📵 Phone lock"
-                textSize = 26f
-                setTextColor(Color.WHITE)
+        val accent = Color.rgb(62, 214, 181)
+        val muted = Color.rgb(154, 165, 161)
+        val card2 = Color.rgb(13, 18, 17)
+        val border = Color.rgb(33, 43, 41)
+
+        fun pill(text: String, textColor: Int, fill: Int, stroke: Int): TextView =
+            TextView(this).apply {
+                this.text = text
+                textSize = 12f
+                setTextColor(textColor)
                 gravity = Gravity.CENTER
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
-            })
-            addView(TextView(this@BlockerAccessibilityService).apply {
-                text = "Time remaining"
-                textSize = 16f
-                setTextColor(Color.argb(200, 255, 255, 255))
-                gravity = Gravity.CENTER
-                setPadding(0, dp(20), 0, dp(4))
-            })
-            addView(remaining)
-            addView(offIn.apply { setPadding(0, dp(16), 0, 0) })
-            addView(TextView(this@BlockerAccessibilityService).apply {
-                text = "Calls still come through."
-                textSize = 15f
-                setTextColor(Color.argb(200, 255, 255, 255))
-                gravity = Gravity.CENTER
-                setPadding(0, dp(20), 0, dp(24))
-            })
-            // Emergency exit lives ON the lock screen (the app cannot
-            // be opened during a lock): press-and-hold 2.5s, 1/week.
-            val exitAvailable = Prefs.emergencyExitAvailable(
-                this@BlockerAccessibilityService
-            )
-            val exitLabel = TextView(this@BlockerAccessibilityService).apply {
-                text = if (exitAvailable) {
-                    "Hold to emergency exit\n1 exit left this week"
-                } else {
-                    "Emergency exit used this week"
-                }
-                textSize = 17f
-                setTextColor(Color.rgb(45, 212, 191))
-                gravity = Gravity.CENTER
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setPadding(dp(28), dp(22), dp(28), dp(22))
+                setPadding(dp(14), dp(7), dp(14), dp(7))
                 background = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.OVAL
-                    setColor(Color.rgb(18, 28, 26))
-                    setStroke(dp(2), Color.rgb(45, 212, 191))
-                }
-                setOnTouchListener { _, event ->
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> {
-                            if (Prefs.emergencyExitAvailable(
-                                    this@BlockerAccessibilityService
-                                )
-                            ) {
-                                emergencyHolding = true
-                                emergencyHoldStartElapsed =
-                                    SystemClock.elapsedRealtime()
-                            }
-                            true
-                        }
-                        MotionEvent.ACTION_UP,
-                        MotionEvent.ACTION_CANCEL -> {
-                            if (emergencyHolding) {
-                                emergencyHolding = false
-                                // Fresh full delay after a released hold.
-                                graceDeadlineElapsed = SystemClock.elapsedRealtime() +
-                                    Prefs.phoneLockDelaySeconds(
-                                        this@BlockerAccessibilityService
-                                    ) * 1000L
-                                text = "Hold to emergency exit\n1 exit left this week"
-                            }
-                            true
-                        }
-                        else -> true
-                    }
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    cornerRadius = dp(50).toFloat()
+                    setColor(fill)
+                    setStroke(dp(1), stroke)
                 }
             }
-            emergencyText = exitLabel
+
+        val remaining = TextView(this).apply {
+            textSize = 46f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            includeFontPadding = false
+        }
+        val unlocks = TextView(this).apply {
+            textSize = 13f
+            setTextColor(muted)
+            gravity = Gravity.CENTER
+        }
+        val offIn = TextView(this).apply {
+            textSize = 14f
+            setTextColor(muted)
+            gravity = Gravity.CENTER
+        }
+        val ring = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(292), dp(292))
+            addView(TickRingView(this@BlockerAccessibilityService).apply {
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            })
+            addView(LinearLayout(this@BlockerAccessibilityService).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+                )
+                addView(remaining)
+                addView(TextView(this@BlockerAccessibilityService).apply {
+                    text = "hrs        min        sec"
+                    textSize = 11f
+                    setTextColor(muted)
+                    gravity = Gravity.CENTER
+                })
+                addView(unlocks.apply { setPadding(0, dp(8), 0, 0) })
+            })
+        }
+        // Emergency exit lives ON the lock screen (the app cannot
+        // be opened during a lock): press-and-hold 2.5s, 1/week.
+        val exitAvailable = Prefs.emergencyExitAvailable(
+            this@BlockerAccessibilityService
+        )
+        val exitButton = TextView(this).apply {
+            text = "↩"
+            textSize = 26f
+            setTextColor(accent)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(dp(76), dp(76))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(Color.rgb(18, 24, 22))
+                setStroke(dp(1), border)
+            }
+        }
+        val exitLabel = TextView(this).apply {
+            text = if (exitAvailable) {
+                "Hold to emergency exit\n1 exit left this week"
+            } else {
+                "Emergency exit used this week"
+            }
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, 0)
+        }
+        val holdListener = View.OnTouchListener { _, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (Prefs.emergencyExitAvailable(
+                            this@BlockerAccessibilityService
+                        )
+                    ) {
+                        emergencyHolding = true
+                        emergencyHoldStartElapsed =
+                            SystemClock.elapsedRealtime()
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP,
+                MotionEvent.ACTION_CANCEL -> {
+                    if (emergencyHolding) {
+                        emergencyHolding = false
+                        // Fresh full delay after a released hold.
+                        graceDeadlineElapsed = SystemClock.elapsedRealtime() +
+                            Prefs.phoneLockDelaySeconds(
+                                this@BlockerAccessibilityService
+                            ) * 1000L
+                        exitLabel.text =
+                            "Hold to emergency exit\n1 exit left this week"
+                    }
+                    true
+                }
+                else -> true
+            }
+        }
+        exitButton.setOnTouchListener(holdListener)
+        exitLabel.setOnTouchListener(holdListener)
+        emergencyText = exitLabel
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setBackgroundColor(Color.rgb(7, 11, 10))
+            setPadding(dp(20), dp(28), dp(20), dp(28))
+            // Consume every touch: nothing underneath can be tapped
+            // during the delay.
+            setOnTouchListener { _, _ -> true }
+            addView(LinearLayout(this@BlockerAccessibilityService).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+                addView(pill("● Calls allowed", accent,
+                    Color.argb(36, 62, 214, 181), Color.argb(77, 62, 214, 181)))
+                addView(View(this@BlockerAccessibilityService).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, 1, 1f)
+                })
+                addView(pill(
+                    "${Prefs.blockedApps(this@BlockerAccessibilityService).size} apps blocked",
+                    muted, card2, border
+                ))
+            })
+            addView(TextView(this@BlockerAccessibilityService).apply {
+                text = "Phone locked"
+                textSize = 13f
+                setTextColor(muted)
+                gravity = Gravity.CENTER
+                setPadding(0, dp(36), 0, dp(14))
+            })
+            addView(ring)
+            addView(offIn.apply { setPadding(0, dp(26), 0, 0) })
+            addView(View(this@BlockerAccessibilityService).apply {
+                layoutParams = LinearLayout.LayoutParams(1, 0, 1f)
+            })
+            addView(exitButton)
             addView(exitLabel)
         }
         countdownRemainingText = remaining
         countdownOffInText = offIn
+        countdownUnlocksText = unlocks
         updateCountdownText(
             graceDeadlineElapsed - SystemClock.elapsedRealtime()
         )
@@ -440,5 +523,35 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val EMERGENCY_HOLD_MS = 2500L
+    }
+}
+
+/** Prototype tick ring drawn around the phone-lock countdown. */
+private class TickRingView(context: Context) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeCap = Paint.Cap.ROUND
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height / 2f
+        val outer = minOf(width, height) / 2f
+        val density = resources.displayMetrics.density
+        for (i in 0 until 72) {
+            val angle = Math.toRadians((i * 5 - 90).toDouble())
+            val major = i % 6 == 0
+            val inner = outer - (if (major) 24f else 14f) * density
+            paint.color = if (major) Color.rgb(62, 214, 181)
+            else Color.argb(115, 154, 165, 161)
+            paint.strokeWidth = 2f * density
+            canvas.drawLine(
+                cx + (inner * cos(angle)).toFloat(),
+                cy + (inner * sin(angle)).toFloat(),
+                cx + (outer * cos(angle)).toFloat(),
+                cy + (outer * sin(angle)).toFloat(),
+                paint
+            )
+        }
     }
 }

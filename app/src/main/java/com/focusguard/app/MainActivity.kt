@@ -64,13 +64,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -122,10 +118,13 @@ private val CardBg2 = Color(0xFF0D1211)
 private val Accent = Color(0xFF3ED6B5)
 private val AccentDim = Color(0xFF1E5B4D)
 private val Muted = Color(0xFF9AA5A1)
-private val ScreenPadding = 18.dp
-private val SectionGap = 14.dp
+private val BorderColor = Color(0xFF212B29)
+private val OnAccent = Color(0xFF04241C)
+private val ScreenPadding = 20.dp
+private val SectionGap = 16.dp
 private val InnerGap = 12.dp
 private val SmallGap = 8.dp
+private val CardRadius = 18.dp
 
 @Composable
 fun FocusGuardTheme(content: @Composable () -> Unit) {
@@ -136,7 +135,13 @@ fun FocusGuardTheme(content: @Composable () -> Unit) {
             surface = CardBg,
             onBackground = Color.White,
             onSurface = Color.White,
-            onPrimary = Color(0xFF04241C)
+            onPrimary = OnAccent,
+            surfaceVariant = CardBg2,
+            onSurfaceVariant = Muted,
+            outline = BorderColor,
+            outlineVariant = BorderColor,
+            secondaryContainer = AccentDim,
+            onSecondaryContainer = Accent
         ),
         content = content
     )
@@ -174,21 +179,43 @@ private fun FocusGuardApp() {
     Scaffold(
         containerColor = Bg,
         bottomBar = {
-            NavigationBar(containerColor = Color(0xFF0B100F)) {
-                Tab.values().forEach { item ->
-                    NavigationBarItem(
-                        selected = tab == item,
-                        onClick = { tab = item },
-                        icon = { Icon(item.icon, contentDescription = item.label) },
-                        label = { Text(item.label, fontSize = 11.sp) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Accent,
-                            selectedTextColor = Accent,
-                            indicatorColor = AccentDim.copy(alpha = 0.45f),
-                            unselectedIconColor = Muted,
-                            unselectedTextColor = Muted
-                        )
-                    )
+            Column(Modifier.background(Color(0xFF0A0F0E))) {
+                Box(Modifier.fillMaxWidth().height(1.dp).background(BorderColor))
+                Row(
+                    Modifier.fillMaxWidth().height(66.dp)
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                ) {
+                    Tab.values().forEach { item ->
+                        val selected = tab == item
+                        Column(
+                            Modifier.weight(1f).fillMaxSize()
+                                .clickable { tab = item },
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Box(
+                                Modifier.width(46.dp).height(28.dp).background(
+                                    if (selected) Accent.copy(alpha = 0.16f)
+                                    else Color.Transparent,
+                                    RoundedCornerShape(50)
+                                ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    item.icon, contentDescription = item.label,
+                                    tint = if (selected) Accent else Muted,
+                                    modifier = Modifier.size(21.dp)
+                                )
+                            }
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                item.label, fontSize = 11.sp,
+                                color = if (selected) Accent else Muted,
+                                fontWeight = if (selected) FontWeight.SemiBold
+                                else FontWeight.Normal
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -213,14 +240,15 @@ private fun SectionCard(
     content: @Composable () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth()
+            .border(1.dp, BorderColor, RoundedCornerShape(CardRadius)),
+        shape = RoundedCornerShape(CardRadius),
         colors = CardDefaults.cardColors(containerColor = CardBg)
     ) {
-        Column(Modifier.padding(18.dp)) {
+        Column(Modifier.padding(16.dp)) {
             if (title != null) {
                 Text(
-                    title, fontWeight = FontWeight.Bold, fontSize = 17.sp,
+                    title, fontWeight = FontWeight.Bold, fontSize = 16.sp,
                     color = Color.White
                 )
                 Spacer(Modifier.height(12.dp))
@@ -233,11 +261,12 @@ private fun SectionCard(
 @Composable
 private fun IconBadge(icon: ImageVector, tint: Color = Accent) {
     Box(
-        Modifier.size(38.dp)
-            .background(Accent.copy(alpha = 0.13f), RoundedCornerShape(12.dp)),
+        Modifier.size(36.dp)
+            .background(Accent.copy(alpha = 0.13f), RoundedCornerShape(11.dp))
+            .border(1.dp, Accent.copy(alpha = 0.22f), RoundedCornerShape(11.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
     }
 }
 
@@ -245,9 +274,88 @@ private fun IconBadge(icon: ImageVector, tint: Color = Accent) {
 private fun ScreenTitle(kicker: String, title: String) {
     Column {
         Text(kicker, color = Muted, fontSize = 13.sp)
-        Text(title, fontSize = 27.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(title, fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
     }
 }
+
+/** Small accent status pill (streak / selected / granted). */
+@Composable
+private fun StatusPill(text: String) {
+    Box(
+        Modifier.background(Accent.copy(alpha = 0.14f), RoundedCornerShape(50))
+            .border(1.dp, Accent.copy(alpha = 0.30f), RoundedCornerShape(50))
+            .padding(horizontal = 11.dp, vertical = 6.dp)
+    ) {
+        Text(text, color = Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+/** Prototype preset chip: dark inset, accent when selected. */
+@Composable
+private fun PresetChip(
+    label: String, selected: Boolean,
+    modifier: Modifier = Modifier, onClick: () -> Unit
+) {
+    Box(
+        modifier.height(36.dp)
+            .background(
+                if (selected) Accent.copy(alpha = 0.16f) else CardBg2,
+                RoundedCornerShape(10.dp)
+            )
+            .border(
+                1.dp, if (selected) Accent else BorderColor,
+                RoundedCornerShape(10.dp)
+            )
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label, fontSize = 13.sp,
+            color = if (selected) Accent else Muted,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+        )
+    }
+}
+
+/** Segmented progress like the prototype (screen time / breaks / ready). */
+@Composable
+private fun SegmentedProgress(fraction: Float, segments: Int = 12) {
+    val filled = (fraction.coerceIn(0f, 1f) * segments).roundToInt()
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        repeat(segments) { index ->
+            Box(
+                Modifier.weight(1f).height(6.dp).background(
+                    if (index < filled) Accent else BorderColor,
+                    RoundedCornerShape(3.dp)
+                )
+            )
+        }
+    }
+}
+
+/** Thin rounded progress track. */
+@Composable
+private fun SlimProgress(fraction: Float) {
+    Box(
+        Modifier.fillMaxWidth().height(6.dp)
+            .background(BorderColor, RoundedCornerShape(3.dp))
+    ) {
+        Box(
+            Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(6.dp)
+                .background(Accent, RoundedCornerShape(3.dp))
+        )
+    }
+}
+
+@Composable
+private fun accentSwitchColors() = androidx.compose.material3.SwitchDefaults.colors(
+    checkedThumbColor = OnAccent,
+    checkedTrackColor = Accent,
+    checkedBorderColor = Accent,
+    uncheckedThumbColor = Muted,
+    uncheckedTrackColor = CardBg2,
+    uncheckedBorderColor = BorderColor
+)
 
 /** Live step count for today, or last stored value if sensor is quiet. */
 @Composable
@@ -320,18 +428,42 @@ private fun screenTimeMillis(context: Context, daysAgo: Long): Long? {
 @Composable
 private fun DashboardCard(
     icon: ImageVector, value: String, label: String,
-    modifier: Modifier = Modifier
+    fraction: Float = 0f, modifier: Modifier = Modifier
 ) {
     Card(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.height(86.dp)
+            .border(1.dp, BorderColor, RoundedCornerShape(CardRadius)),
+        shape = RoundedCornerShape(CardRadius),
         colors = CardDefaults.cardColors(containerColor = CardBg)
     ) {
-        Column(Modifier.padding(14.dp)) {
-            Icon(icon, contentDescription = null, tint = Accent, modifier = Modifier.size(20.dp))
-            Spacer(Modifier.height(8.dp))
-            Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            Text(label, fontSize = 12.sp, color = Muted)
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(icon, contentDescription = null, tint = Accent,
+                    modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(5.dp))
+                Text(label, fontSize = 12.sp, color = Muted, maxLines = 1)
+            }
+            Spacer(Modifier.height(5.dp))
+            Text(value, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                color = Color.White, maxLines = 1)
+            Spacer(Modifier.height(7.dp))
+            // Prototype sparkline, scaled by today's real fraction.
+            Canvas(Modifier.fillMaxWidth().height(14.dp)) {
+                val f = fraction.coerceIn(0.05f, 1f)
+                val points = listOf(0.15f, 0.30f, 0.25f, 0.45f, 0.55f, 0.75f, 1f)
+                var prev: Offset? = null
+                points.forEachIndexed { i, v ->
+                    val point = Offset(
+                        size.width * i / (points.size - 1),
+                        size.height * (1f - v * f)
+                    )
+                    prev?.let {
+                        drawLine(Accent, it, point, strokeWidth = 3f,
+                            cap = StrokeCap.Round)
+                    }
+                    prev = point
+                }
+            }
         }
     }
 }
@@ -348,7 +480,7 @@ private fun RulerPicker(minutes: Int, onChange: (Int) -> Unit) {
     val currentOnChange by androidx.compose.runtime.rememberUpdatedState(onChange)
     Column {
         Box(
-            Modifier.fillMaxWidth().height(64.dp)
+            Modifier.fillMaxWidth().height(56.dp)
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { dragAccum = 0f },
@@ -377,17 +509,22 @@ private fun RulerPicker(minutes: Int, onChange: (Int) -> Unit) {
         ) {
             Canvas(Modifier.fillMaxSize()) {
                 val centerX = size.width / 2f
-                val tickGap = 22f
+                val tickGap = 11.dp.toPx()
                 val count = (size.width / tickGap).toInt()
                 for (i in -count / 2..count / 2) {
                     val x = centerX + i * tickGap
-                    val major = i % 5 == 0
-                    val h = if (major) 34f else 18f
+                    val major = i % 6 == 0
+                    val h = when {
+                        i == 0 -> 40.dp.toPx()
+                        major -> 26.dp.toPx()
+                        else -> 16.dp.toPx()
+                    }
                     drawLine(
-                        color = if (i == 0) Accent else Muted.copy(alpha = 0.55f),
+                        color = if (i == 0) Accent
+                        else Muted.copy(alpha = if (major) 0.75f else 0.45f),
                         start = Offset(x, size.height / 2f - h / 2f),
                         end = Offset(x, size.height / 2f + h / 2f),
-                        strokeWidth = if (i == 0) 5f else 2.5f,
+                        strokeWidth = if (i == 0) 3.dp.toPx() else 1.6.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                 }
@@ -395,7 +532,8 @@ private fun RulerPicker(minutes: Int, onChange: (Int) -> Unit) {
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatDurationShort((minutes - 60).coerceAtLeast(1)), color = Muted, fontSize = 12.sp)
-            Text("← drag →", color = Muted, fontSize = 12.sp)
+            Text(formatDurationShort(minutes), color = Accent, fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold)
             Text(
                 formatDurationShort(
                     (minutes + 60).coerceAtMost(Prefs.MAX_PHONE_LOCK_MINUTES)
@@ -457,33 +595,32 @@ private fun HomeScreen() {
                 )
             }
             if (streak > 0) {
-                Box(
-                    Modifier.background(AccentDim.copy(alpha = 0.55f), RoundedCornerShape(50))
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                ) {
-                    Text("$streak-day streak", color = Accent, fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold)
-                }
+                StatusPill("🔥 $streak-day streak")
                 Spacer(Modifier.width(8.dp))
             }
             IconBadge(Icons.Filled.Notifications)
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DashboardCard(
                 Icons.Filled.Favorite,
                 "${Prefs.waterToday(context)}/${Prefs.waterGoal(context)}",
-                "পানি · গ্লাস", Modifier.weight(1f)
+                "Water",
+                Prefs.waterToday(context).toFloat() / Prefs.waterGoal(context),
+                Modifier.weight(1f)
             )
             DashboardCard(
-                Icons.Filled.Star, "%,d".format(steps), "Steps", Modifier.weight(1f)
+                Icons.Filled.Star, "%,d".format(steps), "Steps",
+                steps.toFloat() / Prefs.stepGoal(context), Modifier.weight(1f)
             )
             DashboardCard(
                 Icons.Filled.Lock,
                 formatDurationShort(
                     (Prefs.todayLockMillis(context) / 60000L).toInt()
                 ),
-                "Lock today", Modifier.weight(1f)
+                "Lock today",
+                Prefs.todayLockMillis(context).toFloat() / (2f * 3600000f),
+                Modifier.weight(1f)
             )
         }
 
@@ -522,10 +659,12 @@ private fun HomeScreen() {
                     color = Accent, fontSize = 13.sp, lineHeight = 19.sp
                 )
             } else {
-                Text(
-                    "কতক্ষণ লক করবেন", color = Muted, fontSize = 13.sp,
-                    modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Lock for", color = Muted, fontSize = 13.sp,
+                        modifier = Modifier.weight(1f))
+                    StatusPill("Ruler")
+                }
+                Spacer(Modifier.height(10.dp))
                 Text(
                     formatDurationBig(lockMinutes),
                     fontSize = 52.sp, fontWeight = FontWeight.Bold, color = Color.White,
@@ -541,25 +680,23 @@ private fun HomeScreen() {
                     lockMinutes = value
                     customMinutes = ""
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(15, 30, 60, 120, 240).forEach { preset ->
-                        FilterChip(
-                            selected = lockMinutes == preset,
-                            onClick = { lockMinutes = preset; customMinutes = "" },
-                            label = { Text(formatDurationShort(preset)) },
-                            modifier = Modifier.weight(1f)
-                        )
+                        PresetChip(
+                            formatDurationShort(preset), lockMinutes == preset,
+                            Modifier.weight(1f)
+                        ) { lockMinutes = preset; customMinutes = "" }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(onClick = {
+                    PresetChip("−5m", false, Modifier.width(56.dp)) {
                         lockMinutes = (lockMinutes - 5).coerceAtLeast(1)
-                    }) { Text("−5m") }
+                    }
                     OutlinedTextField(
                         value = customMinutes,
                         onValueChange = { input ->
@@ -571,37 +708,54 @@ private fun HomeScreen() {
                                 }
                             }
                         },
-                        label = { Text("Custom minutes") },
-                        placeholder = { Text("1–1440") },
+                        placeholder = { Text("Custom minutes · 1–1440", color = Muted) },
                         singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = CardBg2,
+                            unfocusedContainerColor = CardBg2,
+                            focusedBorderColor = Accent,
+                            unfocusedBorderColor = BorderColor,
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            cursorColor = Accent
+                        ),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.weight(1f).height(52.dp)
                     )
-                    OutlinedButton(onClick = {
+                    PresetChip("+5m", false, Modifier.width(56.dp)) {
                         lockMinutes = (lockMinutes + 5)
                             .coerceAtMost(Prefs.MAX_PHONE_LOCK_MINUTES)
-                    }) { Text("+5m") }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
                         onClick = { startLock(instant = false) },
-                        modifier = Modifier.weight(1.35f).height(54.dp),
-                        shape = RoundedCornerShape(14.dp)
+                        modifier = Modifier.weight(1.35f).height(56.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Accent, contentColor = OnAccent
+                        )
                     ) {
                         Icon(Icons.Filled.Lock, contentDescription = null,
                             modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text("Phone lock", fontWeight = FontWeight.SemiBold)
                     }
-                    OutlinedButton(
-                        onClick = { startLock(instant = true) },
-                        modifier = Modifier.weight(1f).height(54.dp),
-                        shape = RoundedCornerShape(14.dp)
-                    ) { Text("⚡ Instant lock", fontWeight = FontWeight.SemiBold) }
+                    Box(
+                        Modifier.weight(1f).height(56.dp)
+                            .background(CardBg2, RoundedCornerShape(14.dp))
+                            .border(1.dp, BorderColor, RoundedCornerShape(14.dp))
+                            .clickable { startLock(instant = true) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("⚡ Instant lock", color = Color.White,
+                            fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    }
                 }
                 Text(
-                    "Max 24 hours · no PIN exit · 1 emergency exit/week on the lock screen",
+                    "No PIN exit · 1 emergency exit/week · max 24h",
                     color = Muted, fontSize = 12.sp,
                     modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
                     textAlign = TextAlign.Center
@@ -615,36 +769,44 @@ private fun HomeScreen() {
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Card(
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.weight(1f).height(76.dp)
+                    .border(1.dp, BorderColor, RoundedCornerShape(CardRadius)),
+                shape = RoundedCornerShape(CardRadius),
                 colors = CardDefaults.cardColors(containerColor = CardBg)
             ) {
-                Column(Modifier.padding(14.dp)) {
-                    Icon(Icons.Filled.DateRange, contentDescription = null,
-                        tint = Accent, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.height(8.dp))
-                    Text("পরবর্তী লক", color = Muted, fontSize = 12.sp)
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.DateRange, contentDescription = null,
+                            tint = Accent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("পরবর্তী লক", color = Muted, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(7.dp))
                     Text(
                         if (nextSchedule > 0L) formatClock(nextSchedule) +
                             " · ${formatDurationShort(Prefs.phoneLockScheduleDuration(context))}"
-                        else "Schedule off",
+                        else "Off",
                         color = Color.White, fontWeight = FontWeight.SemiBold
                     )
                 }
             }
             Card(
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.weight(1f).height(76.dp)
+                    .border(1.dp, BorderColor, RoundedCornerShape(CardRadius)),
+                shape = RoundedCornerShape(CardRadius),
                 colors = CardDefaults.cardColors(containerColor = CardBg)
             ) {
-                Column(Modifier.padding(14.dp)) {
-                    Icon(Icons.Filled.ExitToApp, contentDescription = null,
-                        tint = Accent, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.height(8.dp))
-                    Text("ইমার্জেন্সি এক্সিট", color = Muted, fontSize = 12.sp)
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.ExitToApp, contentDescription = null,
+                            tint = Accent, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("ইমার্জেন্সি এক্সিট", color = Muted, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(7.dp))
                     Text(
-                        if (Prefs.emergencyExitAvailable(context)) "1/1 বাকি"
-                        else "0/1 · used this week",
+                        if (Prefs.emergencyExitAvailable(context)) "1 of 1 left"
+                        else "0 of 1 · used",
                         color = Color.White, fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -677,18 +839,23 @@ private fun HomeScreen() {
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(15, 30, 60, 120).forEach { preset ->
-                        FilterChip(
-                            selected = sessionMinutes == preset,
-                            onClick = { sessionMinutes = preset },
-                            label = { Text(formatDurationShort(preset)) }
-                        )
+                        PresetChip(
+                            formatDurationShort(preset), sessionMinutes == preset,
+                            Modifier.weight(1f)
+                        ) { sessionMinutes = preset }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(checked = strict, onCheckedChange = { strict = it })
-                    Spacer(Modifier.width(10.dp))
-                    Text("Strict mode (PIN needed to stop)", color = Color.White)
+                    Column(Modifier.weight(1f)) {
+                        Text("Strict mode", color = Color.White,
+                            fontWeight = FontWeight.SemiBold)
+                        Text("PIN needed to stop early", color = Muted, fontSize = 12.sp)
+                    }
+                    Switch(checked = strict, onCheckedChange = { strict = it },
+                        colors = accentSwitchColors())
                 }
+                Spacer(Modifier.height(10.dp))
                 Button(
                     onClick = {
                         when {
@@ -708,8 +875,11 @@ private fun HomeScreen() {
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth().height(50.dp),
-                    shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Accent, contentColor = OnAccent
+                    )
                 ) { Text("Start blocking", fontWeight = FontWeight.SemiBold) }
             }
         }
@@ -718,6 +888,7 @@ private fun HomeScreen() {
     if (showLockWarning) {
         val endAt = System.currentTimeMillis() + lockMinutes * 60000L
         AlertDialog(
+            containerColor = CardBg,
             onDismissRequest = { showLockWarning = false },
             title = { Text("Lock your phone?") },
             text = {
@@ -805,7 +976,6 @@ private fun BlockScreenTab() {
         query.isBlank() || it.label.contains(query, ignoreCase = true) ||
             it.packageName.contains(query, ignoreCase = true)
     }
-    val maxUsage = usage.values.maxOrNull() ?: 0L
 
     // One scrolling list for the whole screen: the app list can never
     // be squeezed/cut off by the schedule and PIN cards below it.
@@ -821,13 +991,7 @@ private fun BlockScreenTab() {
                 Column(Modifier.weight(1f)) {
                     ScreenTitle("Apps to lock", "Block")
                 }
-                Box(
-                    Modifier.background(AccentDim.copy(alpha = 0.55f), RoundedCornerShape(50))
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                ) {
-                    Text("${blocked.size} selected", color = Accent, fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold)
-                }
+                StatusPill("${blocked.size} selected")
             }
         }
         if (locked) {
@@ -843,20 +1007,20 @@ private fun BlockScreenTab() {
                 val blockedMs = blocked.sumOf { usage[it] ?: 0L }
                 val totalMs = usage.values.sum()
                 SectionCard {
-                    Text("Screen time today", color = Muted, fontSize = 12.sp)
+                    Row {
+                        Text("Screen time today", color = Muted, fontSize = 12.sp,
+                            modifier = Modifier.weight(1f))
+                        Text("Blocked share", color = Muted, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         "${formatDurationShort((blockedMs / 60000L).toInt())} of " +
-                            formatDurationShort((totalMs / 60000L).toInt()) +
-                            " in blocked apps",
-                        color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp
+                            formatDurationShort((totalMs / 60000L).toInt()),
+                        color = Color.White, fontWeight = FontWeight.Bold, fontSize = 19.sp
                     )
-                    Spacer(Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        progress = {
-                            if (totalMs > 0) (blockedMs.toFloat() / totalMs)
-                                .coerceIn(0f, 1f) else 0f
-                        },
-                        modifier = Modifier.fillMaxWidth(), color = Accent
+                    Spacer(Modifier.height(10.dp))
+                    SegmentedProgress(
+                        if (totalMs > 0) blockedMs.toFloat() / totalMs else 0f, 14
                     )
                 }
             }
@@ -865,20 +1029,32 @@ private fun BlockScreenTab() {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search apps") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                placeholder = { Text("Search apps", color = Muted) },
+                leadingIcon = {
+                    Icon(Icons.Filled.Search, contentDescription = null, tint = Muted)
+                },
                 singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth().height(54.dp)
+                shape = RoundedCornerShape(12.dp),
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = CardBg2,
+                    unfocusedContainerColor = CardBg2,
+                    focusedBorderColor = Accent,
+                    unfocusedBorderColor = BorderColor,
+                    focusedTextColor = Color.White,
+                    unfocusedTextColor = Color.White,
+                    cursorColor = Accent
+                ),
+                modifier = Modifier.fillMaxWidth().height(52.dp)
             )
         }
         items(visible, key = { it.packageName }) { app ->
             val checked = app.packageName in blocked
             val appUsage = usage[app.packageName] ?: 0L
             Card(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = CardDefaults.cardColors(containerColor = CardBg),
                 modifier = Modifier.fillMaxWidth()
+                    .border(1.dp, BorderColor, RoundedCornerShape(14.dp))
                     .clickable(enabled = !locked) {
                         blocked = if (checked) blocked - app.packageName
                         else blocked + app.packageName
@@ -886,12 +1062,14 @@ private fun BlockScreenTab() {
                     }
             ) {
                 Row(
-                    Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                    Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        Modifier.size(40.dp)
-                            .background(Accent.copy(alpha = 0.14f), RoundedCornerShape(12.dp)),
+                        Modifier.size(36.dp)
+                            .background(Accent.copy(alpha = 0.13f), RoundedCornerShape(11.dp))
+                            .border(1.dp, Accent.copy(alpha = 0.22f),
+                                RoundedCornerShape(11.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -900,59 +1078,42 @@ private fun BlockScreenTab() {
                         )
                     }
                     Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Row {
-                            Text(
-                                app.label, color = Color.White,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (appUsage > 0L) {
-                                Text(
-                                    formatDurationShort((appUsage / 60000L).toInt()),
-                                    color = Muted, fontSize = 12.sp
-                                )
-                            }
-                        }
-                        if (maxUsage > 0L && appUsage > 0L) {
-                            Spacer(Modifier.height(5.dp))
-                            LinearProgressIndicator(
-                                progress = { (appUsage.toFloat() / maxUsage).coerceIn(0f, 1f) },
-                                modifier = Modifier.fillMaxWidth().height(3.dp),
-                                color = AccentDim
-                            )
-                        } else {
-                            Text(
-                                app.packageName, color = Muted, fontSize = 11.sp,
-                                maxLines = 1
-                            )
-                        }
+                    Text(
+                        app.label, color = Color.White, fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold, maxLines = 1,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (appUsage > 0L) {
+                        Text(
+                            formatDurationShort((appUsage / 60000L).toInt()),
+                            color = Muted, fontSize = 12.sp
+                        )
+                        Spacer(Modifier.width(12.dp))
                     }
-                    Spacer(Modifier.width(8.dp))
                     if (checked) {
                         Box(
-                            Modifier.size(28.dp).background(Accent, CircleShape),
+                            Modifier.size(26.dp).background(Accent, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Filled.Check, contentDescription = "Selected",
-                                tint = Color(0xFF04241C), modifier = Modifier.size(17.dp))
+                                tint = OnAccent, modifier = Modifier.size(16.dp))
                         }
                     } else {
                         Box(
-                            Modifier.size(28.dp)
-                                .border(1.5.dp, Muted.copy(alpha = 0.6f), CircleShape)
+                            Modifier.size(26.dp)
+                                .border(1.5.dp, Muted.copy(alpha = 0.55f), CircleShape)
                         )
                     }
                 }
             }
         }
         item {
-            SectionCard("Daily schedule") {
+            SectionCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconBadge(Icons.Filled.DateRange)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Block selected apps daily", color = Color.White,
+                        Text("Daily schedule", color = Color.White,
                             fontWeight = FontWeight.SemiBold)
                         Text("Tap a time to shift 30 min", color = Muted, fontSize = 12.sp)
                     }
@@ -961,37 +1122,51 @@ private fun BlockScreenTab() {
                         onCheckedChange = {
                             scheduleEnabled = it
                             Prefs.setScheduleEnabled(context, it)
-                        }
+                        },
+                        colors = accentSwitchColors()
                     )
                 }
-                Spacer(Modifier.height(10.dp))
-                TimeStepper("From", scheduleStart) {
-                    scheduleStart = it
-                    Prefs.setSchedule(context, scheduleStart, scheduleEnd)
+                Spacer(Modifier.height(14.dp))
+                SegmentedProgress(if (scheduleEnabled) 0.72f else 0f, 16)
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    TimeStepper("From", scheduleStart, Modifier.weight(1f)) {
+                        scheduleStart = it
+                        Prefs.setSchedule(context, scheduleStart, scheduleEnd)
+                    }
+                    Text("→", color = Muted)
+                    TimeStepper("Until", scheduleEnd, Modifier.weight(1f)) {
+                        scheduleEnd = it
+                        Prefs.setSchedule(context, scheduleStart, scheduleEnd)
+                    }
                 }
-                TimeStepper("Until", scheduleEnd) {
-                    scheduleEnd = it
-                    Prefs.setSchedule(context, scheduleStart, scheduleEnd)
-                }
-                Text(
-                    "Overnight windows work too, e.g. 23:00 – 06:00.",
-                    color = Muted, fontSize = 12.sp
-                )
             }
         }
         item {
-            SectionCard("PIN strict mode") {
-                Text(
-                    if (Prefs.hasPin(context))
-                        "PIN is set. Needed to stop a Strict session early."
-                    else "No PIN yet. Strict mode needs one.",
-                    color = Muted
-                )
-                Spacer(Modifier.height(10.dp))
-                Button(
-                    onClick = { showSetPin = true },
-                    shape = RoundedCornerShape(12.dp)
-                ) { Text(if (Prefs.hasPin(context)) "Change PIN" else "Set PIN") }
+            SectionCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBadge(Icons.Filled.Lock)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("PIN strict mode", color = Color.White,
+                            fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (Prefs.hasPin(context)) "PIN set · stops Strict early"
+                            else "No PIN yet · Strict needs one",
+                            color = Muted, fontSize = 12.sp
+                        )
+                    }
+                    Button(
+                        onClick = { showSetPin = true },
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Accent, contentColor = OnAccent
+                        )
+                    ) { Text(if (Prefs.hasPin(context)) "Change" else "Set PIN") }
+                }
                 message?.let {
                     Spacer(Modifier.height(8.dp))
                     Text(it, color = Accent)
@@ -1017,25 +1192,29 @@ private fun BlockScreenTab() {
 }
 
 @Composable
-private fun TimeStepper(label: String, minutes: Int, onChange: (Int) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun TimeStepper(
+    label: String, minutes: Int,
+    modifier: Modifier = Modifier, onChange: (Int) -> Unit
+) {
+    Column(
+        modifier.background(CardBg2, RoundedCornerShape(12.dp))
+            .border(1.dp, BorderColor, RoundedCornerShape(12.dp))
+            .clickable { onChange((minutes + 30) % 1440) }
+            .padding(horizontal = 12.dp, vertical = 9.dp)
     ) {
-        Text(label, color = Muted, modifier = Modifier.width(52.dp))
-        OutlinedButton(
-            onClick = { onChange((minutes - 30 + 1440) % 1440) },
-            shape = RoundedCornerShape(12.dp)
-        ) { Text("−30m") }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = Muted, fontSize = 11.sp, modifier = Modifier.weight(1f))
+            Text(
+                "−30m", color = Muted, fontSize = 11.sp,
+                modifier = Modifier.clickable {
+                    onChange((minutes - 30 + 1440) % 1440)
+                }.padding(horizontal = 4.dp, vertical = 2.dp)
+            )
+        }
         Text(
-            formatMinutes(minutes), color = Accent, fontWeight = FontWeight.Bold,
-            fontSize = 17.sp, modifier = Modifier.weight(1f),
-            textAlign = TextAlign.Center
+            formatMinutes(minutes), color = Color.White,
+            fontWeight = FontWeight.Bold, fontSize = 18.sp
         )
-        OutlinedButton(
-            onClick = { onChange((minutes + 30) % 1440) },
-            shape = RoundedCornerShape(12.dp)
-        ) { Text("+30m") }
     }
 }
 
@@ -1072,18 +1251,34 @@ private fun StatsScreen() {
 
         SectionCard {
             if (screenToday != null) {
-                Text("Screen time today (approx.)", color = Muted, fontSize = 12.sp)
-                Text(
-                    formatDurationBig((screenToday / 60000L).toInt()),
-                    fontSize = 36.sp, fontWeight = FontWeight.Bold, color = Accent
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Screen time", color = Muted, fontSize = 12.sp,
+                        modifier = Modifier.weight(1f))
+                    if (screenWeekAgo != null && screenWeekAgo > 0L &&
+                        screenToday < screenWeekAgo
+                    ) {
+                        StatusPill(
+                            "↓ ${formatDurationShort(((screenWeekAgo - screenToday) / 60000L).toInt())} saved"
+                        )
+                    }
+                }
                 if (screenWeekAgo != null && screenWeekAgo > 0L) {
                     val diffPct = ((screenToday - screenWeekAgo) * 100L / screenWeekAgo)
                     Text(
-                        "Last week daily avg ${formatDurationShort((screenWeekAgo / 60000L).toInt())} · " +
-                            if (diffPct <= 0) "${-diffPct}% কমেছে" else "$diffPct% বেড়েছে",
-                        color = Muted
+                        if (diffPct <= 0) "${diffPct}%" else "+$diffPct%",
+                        fontSize = 44.sp, fontWeight = FontWeight.Bold, color = Accent
                     )
+                    Text(
+                        "${formatDurationShort((screenToday / 60000L).toInt())} today · " +
+                            "was ${formatDurationShort((screenWeekAgo / 60000L).toInt())}/day last week",
+                        color = Muted, fontSize = 13.sp
+                    )
+                } else {
+                    Text(
+                        formatDurationBig((screenToday / 60000L).toInt()),
+                        fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Accent
+                    )
+                    Text("today (approx.)", color = Muted, fontSize = 13.sp)
                 }
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1114,11 +1309,22 @@ private fun StatsScreen() {
         }
 
         SectionCard {
-            Text("Lock time · last 7 days", color = Muted, fontSize = 12.sp)
-            Text(
-                "Today · ${formatDurationShort((todayMs / 60000L).toInt())}",
-                color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Lock time", color = Muted, fontSize = 12.sp)
+                    Text(
+                        "Today · ${formatDurationShort((todayMs / 60000L).toInt())}",
+                        color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp
+                    )
+                }
+                StatusPill("7d")
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier.background(CardBg2, RoundedCornerShape(50))
+                        .border(1.dp, BorderColor, RoundedCornerShape(50))
+                        .padding(horizontal = 11.dp, vertical = 6.dp)
+                ) { Text("35d", color = Muted, fontSize = 12.sp) }
+            }
             Spacer(Modifier.height(14.dp))
             val last7 = (6 downTo 0).map { offset ->
                 val date = today.minusDays(offset.toLong())
@@ -1197,7 +1403,7 @@ private fun StatsScreen() {
                             else Prefs.lockMillisForDate(context, date)
                             val isToday = date == today
                             Box(
-                                Modifier.weight(1f).height(46.dp)
+                                Modifier.weight(1f).height(44.dp)
                                     .background(
                                         when {
                                             ms >= 2L * 3600000L -> AccentDim
@@ -1245,7 +1451,8 @@ private fun StatsScreen() {
 @Composable
 private fun StatMini(label: String, value: String, modifier: Modifier = Modifier) {
     Box(
-        modifier.background(CardBg2, RoundedCornerShape(14.dp)).padding(12.dp)
+        modifier.background(CardBg2, RoundedCornerShape(12.dp))
+            .border(1.dp, BorderColor, RoundedCornerShape(12.dp)).padding(12.dp)
     ) {
         Column {
             Text(label, color = Muted, fontSize = 11.sp)
@@ -1294,11 +1501,21 @@ private fun HealthScreen() {
 
         SectionCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(118.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(122.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize()) {
-                        val stroke = Stroke(width = 13f, cap = StrokeCap.Round)
-                        drawArc(Muted.copy(alpha = 0.18f), -90f, 360f, false, style = stroke)
-                        drawArc(Accent, -90f, 360f * score / 100f, false, style = stroke)
+                        val outer = Stroke(width = 11.dp.toPx(), cap = StrokeCap.Round)
+                        val inset = 16.dp.toPx()
+                        drawArc(BorderColor, -90f, 360f, false, style = outer)
+                        drawArc(Accent, -90f, 360f * score / 100f, false, style = outer)
+                        drawArc(
+                            AccentDim.copy(alpha = 0.55f), -90f,
+                            360f * waterPct, false,
+                            topLeft = Offset(inset, inset),
+                            size = androidx.compose.ui.geometry.Size(
+                                size.width - inset * 2, size.height - inset * 2
+                            ),
+                            style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round)
+                        )
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text("$score", fontSize = 34.sp, fontWeight = FontWeight.Bold,
@@ -1307,10 +1524,16 @@ private fun HealthScreen() {
                     }
                 }
                 Spacer(Modifier.width(18.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    HealthSummaryRow("Water", "$waterCount / $waterGoal glasses")
-                    HealthSummaryRow("Steps", "%,d / %,d".format(steps, stepGoal))
-                    HealthSummaryRow("Eye breaks", "$eyeBreaks / 9 breaks")
+                Column(
+                    Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(13.dp)
+                ) {
+                    HealthSummaryRow(Icons.Filled.Favorite, "Water",
+                        "$waterCount / $waterGoal glasses")
+                    HealthSummaryRow(Icons.Filled.Star, "Steps",
+                        "%,d / %,d".format(steps, stepGoal))
+                    HealthSummaryRow(Icons.Filled.Info, "Eye breaks",
+                        "$eyeBreaks / 9 breaks")
                 }
             }
         }
@@ -1330,25 +1553,29 @@ private fun HealthScreen() {
                         Prefs.setEyeEnabled(context, it)
                         if (it) Reminders.scheduleEye(context)
                         else Reminders.cancelEye(context)
-                    }
+                    },
+                    colors = accentSwitchColors()
                 )
             }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Breaks done today", color = Muted, fontSize = 12.sp)
-                    Text("$eyeBreaks", fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                        color = Color.White)
+                    Text("Breaks today", color = Muted, fontSize = 12.sp)
+                    Text("$eyeBreaks / 9", fontSize = 26.sp,
+                        fontWeight = FontWeight.Bold, color = Color.White)
                 }
-                OutlinedButton(
-                    onClick = { eyeBreaks = Prefs.addEyeBreak(context) },
-                    shape = RoundedCornerShape(12.dp)
-                ) { Text("✓ Break done") }
+                Box(
+                    Modifier.background(CardBg2, RoundedCornerShape(50))
+                        .border(1.dp, BorderColor, RoundedCornerShape(50))
+                        .clickable { eyeBreaks = Prefs.addEyeBreak(context) }
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    Text("✓ Break done", color = Color.White, fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold)
+                }
             }
-            Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(
-                progress = { eyePct }, modifier = Modifier.fillMaxWidth(), color = Accent
-            )
+            Spacer(Modifier.height(12.dp))
+            SegmentedProgress(eyePct, 9)
         }
 
         SectionCard {
@@ -1357,7 +1584,7 @@ private fun HealthScreen() {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Water", color = Color.White, fontWeight = FontWeight.SemiBold)
-                    Text("পানি খাওয়ার reminder", color = Muted, fontSize = 12.sp)
+                    Text("Reminder interval", color = Muted, fontSize = 12.sp)
                 }
                 Text("$waterCount/$waterGoal", color = Color.White,
                     fontWeight = FontWeight.Bold, fontSize = 17.sp)
@@ -1369,31 +1596,46 @@ private fun HealthScreen() {
                         Prefs.setWaterEnabled(context, it)
                         if (it) Reminders.scheduleWater(context)
                         else Reminders.cancelWater(context)
-                    }
+                    },
+                    colors = accentSwitchColors()
                 )
             }
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(30, 45, 60, 90).forEach { preset ->
-                    FilterChip(
-                        selected = waterInterval == preset,
-                        onClick = {
-                            waterInterval = preset
-                            Prefs.setWaterIntervalMinutes(context, preset)
-                            if (waterEnabled) Reminders.scheduleWater(context)
-                        },
-                        label = { Text(formatDurationShort(preset)) },
-                        modifier = Modifier.weight(1f)
-                    )
+                    PresetChip(
+                        formatDurationShort(preset), waterInterval == preset,
+                        Modifier.weight(1f)
+                    ) {
+                        waterInterval = preset
+                        Prefs.setWaterIntervalMinutes(context, preset)
+                        if (waterEnabled) Reminders.scheduleWater(context)
+                    }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Spacer(Modifier.height(14.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 repeat(waterGoal.coerceAtMost(12)) { index ->
-                    Text(
-                        "🥛", fontSize = 19.sp,
-                        color = if (index < waterCount) Accent else Muted.copy(alpha = 0.35f)
-                    )
+                    val filled = index < waterCount
+                    Box(
+                        Modifier.size(30.dp).background(
+                            if (filled) Accent.copy(alpha = 0.16f) else CardBg2,
+                            RoundedCornerShape(9.dp)
+                        ).border(
+                            1.dp, if (filled) Accent.copy(alpha = 0.5f) else BorderColor,
+                            RoundedCornerShape(9.dp)
+                        ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Filled.Favorite, contentDescription = null,
+                            tint = if (filled) Accent else Muted.copy(alpha = 0.45f),
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -1401,26 +1643,32 @@ private fun HealthScreen() {
                 Button(
                     onClick = { waterCount = Prefs.addWater(context, 1) },
                     modifier = Modifier.weight(1f).height(48.dp),
-                    shape = RoundedCornerShape(12.dp)
-                ) { Text("+ Add a glass") }
-                OutlinedButton(
-                    onClick = { waterCount = Prefs.addWater(context, -1) },
-                    modifier = Modifier.height(48.dp),
-                    shape = RoundedCornerShape(12.dp)
-                ) { Text("Undo") }
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Accent, contentColor = OnAccent
+                    )
+                ) { Text("+ Add a glass", fontWeight = FontWeight.SemiBold) }
+                Box(
+                    Modifier.height(48.dp)
+                        .background(CardBg2, RoundedCornerShape(12.dp))
+                        .border(1.dp, BorderColor, RoundedCornerShape(12.dp))
+                        .clickable { waterCount = Prefs.addWater(context, -1) }
+                        .padding(horizontal = 18.dp),
+                    contentAlignment = Alignment.Center
+                ) { Text("Undo", color = Muted, fontWeight = FontWeight.SemiBold) }
             }
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Daily goal: $waterGoal", color = Muted, modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = {
+                PresetChip("−", false, Modifier.width(46.dp)) {
                     waterGoal = (waterGoal - 1).coerceAtLeast(1)
                     Prefs.setWaterGoal(context, waterGoal)
-                }) { Text("−") }
+                }
                 Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = {
+                PresetChip("+", false, Modifier.width(46.dp)) {
                     waterGoal = (waterGoal + 1).coerceAtMost(30)
                     Prefs.setWaterGoal(context, waterGoal)
-                }) { Text("+") }
+                }
             }
         }
 
@@ -1448,47 +1696,43 @@ private fun HealthScreen() {
                             fontWeight = FontWeight.Bold, color = Color.White,
                             modifier = Modifier.weight(1f)
                         )
-                        Box(
-                            Modifier.background(AccentDim.copy(alpha = 0.55f),
-                                RoundedCornerShape(50))
-                                .padding(horizontal = 10.dp, vertical = 5.dp)
-                        ) {
-                            Text(
-                                "${(stepPct * 100).roundToInt()}% of %,d".format(stepGoal),
-                                color = Accent, fontSize = 12.sp
-                            )
-                        }
+                        StatusPill(
+                            "${(stepPct * 100).roundToInt()}% of %,d".format(stepGoal)
+                        )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    LinearProgressIndicator(
-                        progress = { stepPct },
-                        modifier = Modifier.fillMaxWidth().height(8.dp), color = Accent
-                    )
+                    Spacer(Modifier.height(10.dp))
+                    SlimProgress(stepPct)
                 }
             }
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Step goal: %,d".format(stepGoal), color = Muted,
                     modifier = Modifier.weight(1f))
-                OutlinedButton(onClick = {
+                PresetChip("−1000", false, Modifier.width(72.dp)) {
                     stepGoal = (stepGoal - 1000).coerceAtLeast(1000)
                     Prefs.setStepGoal(context, stepGoal)
-                }) { Text("−1000") }
+                }
                 Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = {
+                PresetChip("+1000", false, Modifier.width(72.dp)) {
                     stepGoal = (stepGoal + 1000).coerceAtMost(50000)
                     Prefs.setStepGoal(context, stepGoal)
-                }) { Text("+1000") }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun HealthSummaryRow(label: String, value: String) {
-    Column {
-        Text(label, color = Muted, fontSize = 12.sp)
-        Text(value, color = Color.White, fontWeight = FontWeight.SemiBold)
+private fun HealthSummaryRow(icon: ImageVector, label: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = Accent,
+            modifier = Modifier.size(17.dp))
+        Spacer(Modifier.width(9.dp))
+        Column {
+            Text(label, color = Muted, fontSize = 12.sp)
+            Text(value, color = Color.White, fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp)
+        }
     }
 }
 
@@ -1554,11 +1798,8 @@ private fun SetupScreen() {
                 )
                 Text("Permissions", color = Muted, fontSize = 12.sp)
             }
-            Spacer(Modifier.height(10.dp))
-            LinearProgressIndicator(
-                progress = { readyCount / 5f },
-                modifier = Modifier.fillMaxWidth().height(7.dp), color = Accent
-            )
+            Spacer(Modifier.height(12.dp))
+            SegmentedProgress(readyCount / 5f, 5)
         }
 
         SectionCard {
@@ -1597,9 +1838,9 @@ private fun SetupScreen() {
                 )
             }
             Text(
-                "Accessibility only sees which app opens — never screen content or passwords. " +
-                    "On MIUI/HyperOS also set Autostart ON, Battery saver → No restrictions, " +
-                    "and Display pop-up windows in background → Allow.",
+                "Accessibility sees only which app opens — never content or passwords. " +
+                    "MIUI/HyperOS: Autostart ON · Battery → No restrictions · " +
+                    "pop-up windows → Allow.",
                 color = Muted, fontSize = 12.sp, lineHeight = 18.sp,
                 modifier = Modifier.padding(top = 10.dp)
             )
@@ -1622,15 +1863,12 @@ private fun SetupScreen() {
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Prefs.PHONE_LOCK_DELAY_OPTIONS.forEach { seconds ->
-                    FilterChip(
-                        selected = delaySeconds == seconds,
-                        onClick = {
-                            delaySeconds = seconds
-                            Prefs.setPhoneLockDelaySeconds(context, seconds)
-                        },
-                        label = { Text("${seconds}s") },
-                        modifier = Modifier.weight(1f)
-                    )
+                    PresetChip(
+                        "${seconds}s", delaySeconds == seconds, Modifier.weight(1f)
+                    ) {
+                        delaySeconds = seconds
+                        Prefs.setPhoneLockDelaySeconds(context, seconds)
+                    }
                 }
             }
         }
@@ -1654,7 +1892,8 @@ private fun SetupScreen() {
                         lockScheduleEnabled = it
                         Prefs.setPhoneLockScheduleEnabled(context, it)
                         Reminders.schedulePhoneLockSchedule(context)
-                    }
+                    },
+                    colors = accentSwitchColors()
                 )
             }
             Spacer(Modifier.height(8.dp))
@@ -1668,17 +1907,15 @@ private fun SetupScreen() {
             Spacer(Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(30, 60, 90, 120, 480).forEach { preset ->
-                    FilterChip(
-                        selected = lockScheduleDuration == preset,
-                        onClick = {
-                            lockScheduleDuration = preset
-                            Prefs.setPhoneLockSchedule(
-                                context, lockScheduleStart, lockScheduleDuration
-                            )
-                        },
-                        label = { Text(formatDurationShort(preset)) },
-                        modifier = Modifier.weight(1f)
-                    )
+                    PresetChip(
+                        formatDurationShort(preset),
+                        lockScheduleDuration == preset, Modifier.weight(1f)
+                    ) {
+                        lockScheduleDuration = preset
+                        Prefs.setPhoneLockSchedule(
+                            context, lockScheduleStart, lockScheduleDuration
+                        )
+                    }
                 }
             }
         }
@@ -1693,30 +1930,29 @@ private fun PermissionRow(
     last: Boolean = false, onClick: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 9.dp),
+        Modifier.fillMaxWidth().padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconBadge(icon)
         Spacer(Modifier.width(12.dp))
         Text(title, color = Color.White, modifier = Modifier.weight(1f))
         if (granted) {
+            StatusPill("Granted")
+        } else {
             Box(
-                Modifier.background(AccentDim.copy(alpha = 0.55f), RoundedCornerShape(50))
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                Modifier.background(CardBg2, RoundedCornerShape(50))
+                    .border(1.dp, BorderColor, RoundedCornerShape(50))
+                    .clickable { onClick() }
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
-                Text("Granted", color = Accent, fontSize = 12.sp,
+                Text("Allow", color = Color.White, fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold)
             }
-        } else {
-            OutlinedButton(
-                onClick = onClick, shape = RoundedCornerShape(50)
-            ) { Text("Allow") }
         }
     }
     if (!last) {
         Box(
-            Modifier.fillMaxWidth().height(1.dp)
-                .background(Muted.copy(alpha = 0.14f))
+            Modifier.fillMaxWidth().height(1.dp).background(BorderColor)
         )
     }
 }
@@ -1771,6 +2007,7 @@ private fun UpdateDownloadButton(info: Updater.UpdateInfo) {
 @Composable
 private fun UpdateDialog(info: Updater.UpdateInfo, onDismiss: () -> Unit) {
     AlertDialog(
+        containerColor = CardBg,
         onDismissRequest = onDismiss,
         title = { Text("Update available — v${info.version}") },
         text = {
@@ -1801,12 +2038,19 @@ private fun UpdateCard() {
     var info by remember { mutableStateOf<Updater.UpdateInfo?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
 
-    SectionCard("App update") {
-        Text(
-            "Installed version: v${Updater.currentVersion(context)}. " +
-                "Updates come from GitHub Releases (siraanabin/FocusGuard).",
-            color = Color.White.copy(alpha = 0.85f), lineHeight = 22.sp
-        )
+    SectionCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(Icons.Filled.Refresh)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("App update", color = Color.White,
+                    fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Version ${Updater.currentVersion(context)} · GitHub Releases",
+                    color = Muted, fontSize = 12.sp
+                )
+            }
+        }
         Spacer(Modifier.height(InnerGap))
         info?.let {
             Text(
@@ -1821,9 +2065,11 @@ private fun UpdateCard() {
             Text(it, color = Color.White.copy(alpha = 0.85f), lineHeight = 22.sp)
             Spacer(Modifier.height(SmallGap))
         }
-        OutlinedButton(
-            enabled = !checking,
-            onClick = {
+        Box(
+            Modifier.fillMaxWidth().height(48.dp)
+                .background(CardBg2, RoundedCornerShape(12.dp))
+                .border(1.dp, BorderColor, RoundedCornerShape(12.dp))
+                .clickable(enabled = !checking) {
                 checking = true
                 status = null
                 scope.launch {
@@ -1836,9 +2082,14 @@ private fun UpdateCard() {
                         checking = false
                     }
                 }
-            },
-            modifier = Modifier.fillMaxWidth().height(52.dp)
-        ) { Text(if (checking) "Checking…" else "Check for updates") }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                if (checking) "Checking…" else "Check",
+                color = Color.White, fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
 
@@ -1852,6 +2103,7 @@ private fun PinDialog(
     var pin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     AlertDialog(
+        containerColor = CardBg,
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = {
@@ -1863,6 +2115,16 @@ private fun PinDialog(
                     },
                     label = { Text("PIN") },
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = CardBg2,
+                        unfocusedContainerColor = CardBg2,
+                        focusedBorderColor = Accent,
+                        unfocusedBorderColor = BorderColor,
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        cursorColor = Accent
+                    ),
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
                 )

@@ -103,4 +103,4 @@ every push to `main` and uploads it as an artifact. If the repository
 secrets `ANDROID_KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS` and
 `KEY_PASSWORD` are set, it also builds and uploads a signed release APK.
 
-<!-- v0.4.0 -->
+<!-- v0.4.1 -->
