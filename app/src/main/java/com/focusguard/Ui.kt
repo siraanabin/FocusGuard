@@ -195,12 +195,13 @@ fun Ring(progress: Float, color: Color, ringSize: Dp, content: @Composable BoxSc
 }
 
 @Composable
-fun WheelPicker(items: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, rows: Int = 5, rowH: Dp = 44.dp) {
+fun WheelPicker(items: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, rows: Int = 3, rowH: Dp = 48.dp) {
+    val n = items.size
     val half = rows / 2
-    val state = rememberLazyListState(initialFirstVisibleItemIndex = selected.coerceIn(0, items.lastIndex))
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = n * 500 + selected - half)
     val fling = rememberSnapFlingBehavior(state, snapPosition = SnapPosition.Start)
     val rowPx = with(LocalDensity.current) { rowH.toPx() }
-    val cur by remember { derivedStateOf { (state.firstVisibleItemIndex + if (state.firstVisibleItemScrollOffset > rowPx / 2) 1 else 0).coerceIn(0, items.lastIndex) } }
+    val cur by remember { derivedStateOf { (state.firstVisibleItemIndex + (if (state.firstVisibleItemScrollOffset > rowPx / 2) 1 else 0) + half) % n } }
     val haptic = LocalHapticFeedback.current
     val sel by rememberUpdatedState(selected)
     val cb by rememberUpdatedState(onSelect)
@@ -211,26 +212,25 @@ fun WheelPicker(items: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
         }
     }
     LaunchedEffect(selected) {
-        if (!state.isScrollInProgress && cur != selected) state.animateScrollToItem(selected.coerceIn(0, items.lastIndex))
+        if (!state.isScrollInProgress && cur != selected) {
+            var d = selected - cur
+            if (d > n / 2) d -= n else if (d < -n / 2) d += n
+            val f = state.firstVisibleItemIndex + (if (state.firstVisibleItemScrollOffset > rowPx / 2) 1 else 0)
+            state.animateScrollToItem(f + d)
+        }
     }
     Box(modifier.height(rowH * rows)) {
-        Box(
-            Modifier.align(Alignment.Center).fillMaxWidth().height(rowH).clip(RoundedCornerShape(12.dp))
-                .background(C.Elev).border(1.dp, C.Mint.copy(alpha = .45f), RoundedCornerShape(12.dp))
-        )
+        Box(Modifier.align(Alignment.Center).fillMaxWidth().height(rowH).clip(RoundedCornerShape(12.dp))
+            .background(C.Elev).border(1.dp, C.Mint.copy(alpha = .45f), RoundedCornerShape(12.dp)))
         LazyColumn(state = state, flingBehavior = fling, modifier = Modifier.fillMaxSize()) {
-            items(items.size + 2 * half) { i ->
-                val v = i - half
-                Box(
-                    Modifier.fillMaxWidth().height(rowH).graphicsLayer {
-                        val pos = state.firstVisibleItemIndex + state.firstVisibleItemScrollOffset / rowPx
-                        val dist = abs(i - (pos + half))
-                        alpha = (1f - 0.32f * dist).coerceAtLeast(0.15f)
-                        val s = (1f - 0.09f * dist).coerceAtLeast(0.7f)
-                        scaleX = s; scaleY = s
-                    },
-                    contentAlignment = Alignment.Center
-                ) { if (v in items.indices) Tx(items[v], 30, C.T1, FontWeight.Bold, mono = true) }
+            items(n * 1000) { i ->
+                Box(Modifier.fillMaxWidth().height(rowH).graphicsLayer {
+                    val pos = state.firstVisibleItemIndex + state.firstVisibleItemScrollOffset / rowPx
+                    val dist = abs(i - (pos + half))
+                    alpha = (1f - 0.35f * dist).coerceAtLeast(0.2f)
+                    val s = (1f - 0.1f * dist).coerceAtLeast(0.7f)
+                    scaleX = s; scaleY = s
+                }, contentAlignment = Alignment.Center) { Tx(items[i % n], 30, C.T1, FontWeight.Bold, mono = true) }
             }
         }
     }

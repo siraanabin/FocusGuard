@@ -57,14 +57,14 @@ fun HomeScreen(onSchedules: () -> Unit) {
     val profile = Store.profile()
     val col = modeColor(mode, profile)
     val h = total / 60; val m = total % 60
-    fun setTotal(v: Int) { total = v.coerceIn(15, 480) }
+    fun setTotal(v: Int) { total = v.coerceIn(1, 1320) }
     val running = Store.isActive() && Store.mode() == Mode.APP
     val noApps = mode == Mode.APP && Store.blocked(profile).isEmpty()
     val a11y = Perm.accessibilityOn(ctx)
     val canStart = a11y && !noApps && !Store.isActive()
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp),
+        Modifier.fillMaxSize().then(if (LocalDensity.current.fontScale > 1.05f) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 18.dp, vertical = 6.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -89,7 +89,7 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 Tx(Fmt.timer(Store.remainingMs()), 40, C.T1, FontWeight.Bold, mono = true)
                 Tx("Unlocks at ${Fmt.clock(Store.endWall())}", 13, C.T2)
                 Spacer(Modifier.height(8.dp))
-                Chip("+15m", false, color = col) { Store.extendBy(15, 480) }
+                Chip("+15m", false, color = col) { Store.extendBy(15, 1320) }
             }
             SafetyZone(allowUndo = true)
         } else {
@@ -110,7 +110,7 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        WheelPicker((0..8).map { it.toString() }, h, { setTotal(it * 60 + m) })
+                        WheelPicker((0..22).map { it.toString() }, h, { setTotal(it * 60 + m) })
                         Tx("hours", 12, C.Muted)
                     }
                     Spacer(Modifier.width(10.dp))

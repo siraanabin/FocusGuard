@@ -236,7 +236,7 @@ fun ScheduleEditor(initial: Schedule, all: List<Schedule>, onDismiss: () -> Unit
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Chip("−15m", false, Modifier.width(80.dp)) { s = s.copy(durMin = (s.durMin - 15).coerceAtLeast(15)) }
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Tx(Fmt.dur(s.durMin), 24, C.T1, FontWeight.Bold, mono = true) }
-                Chip("+15m", false, Modifier.width(80.dp)) { s = s.copy(durMin = (s.durMin + 15).coerceAtMost(480)) }
+                Chip("+15m", false, Modifier.width(80.dp)) { s = s.copy(durMin = (s.durMin + 15).coerceAtMost(1320)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 (1..7).forEach { d -> Chip(Fmt.DAY_LETTERS[d - 1], d in s.days, Modifier.weight(1f)) { s = s.copy(days = if (d in s.days) s.days - d else s.days + d) } }
