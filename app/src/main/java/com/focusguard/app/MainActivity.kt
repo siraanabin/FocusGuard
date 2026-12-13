@@ -37,7 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
@@ -155,7 +155,7 @@ private fun FocusGuardApp() {
                 )
                 NavigationBarItem(
                     selected = tab == Tab.Block, onClick = { tab = Tab.Block },
-                    icon = { Icon(Icons.Filled.Block, contentDescription = "Block") },
+                    icon = { Icon(Icons.Filled.Lock, contentDescription = "Block") },
                     label = { Text("Block") }
                 )
                 NavigationBarItem(
