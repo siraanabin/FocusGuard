@@ -5,6 +5,8 @@ import android.content.SharedPreferences
 import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.DayOfWeek
+import java.time.temporal.TemporalAdjusters
 
 object Prefs {
     private fun sp(context: Context): SharedPreferences =
@@ -83,14 +85,42 @@ object Prefs {
         val minutes = durationMinutes.coerceIn(1, MAX_PHONE_LOCK_MINUTES)
         val start = System.currentTimeMillis()
         val end = start + minutes * 60_000L
+        // Finalize any previous session first, then record this one
+        // in the lock history (Stats / today total read from it).
+        finalizePhoneLockHistory(context, start)
+        val history = lockHistoryRaw(context).toMutableList()
+        history.add(LockSession(start, end, 0L))
         sp(context).edit()
             .putLong("phone_lock_start", start)
             .putLong("phone_lock_end", end)
+            .putString("lock_history", encodeLockHistory(history))
             .commit()
         return end
     }
 
+    /** How long the remaining-time countdown shows before screen-off. */
+    val PHONE_LOCK_DELAY_OPTIONS = listOf(2, 3, 4, 5)
+    const val DEFAULT_PHONE_LOCK_DELAY_SECONDS = 3
+
+    fun phoneLockDelaySeconds(context: Context): Int {
+        val saved = sp(context).getInt(
+            "phone_lock_delay_seconds", DEFAULT_PHONE_LOCK_DELAY_SECONDS
+        )
+        return if (saved in PHONE_LOCK_DELAY_OPTIONS) saved
+        else DEFAULT_PHONE_LOCK_DELAY_SECONDS
+    }
+
+    fun setPhoneLockDelaySeconds(context: Context, seconds: Int) {
+        val value = if (seconds in PHONE_LOCK_DELAY_OPTIONS) seconds
+        else DEFAULT_PHONE_LOCK_DELAY_SECONDS
+        sp(context).edit().putInt("phone_lock_delay_seconds", value).apply()
+    }
+
     fun clearPhoneLock(context: Context) {
+        finalizePhoneLockHistory(
+            context,
+            minOf(System.currentTimeMillis(), phoneLockEnd(context))
+        )
         sp(context).edit()
             .remove("phone_lock_start")
             .remove("phone_lock_end")
@@ -199,6 +229,164 @@ object Prefs {
                 .putLong("step_baseline", baseline)
                 .apply()
         }
-        return (cumulative - baseline).toInt().coerceAtLeast(0)
+        val today = (cumulative - baseline).toInt().coerceAtLeast(0)
+        prefs.edit().putInt("steps_today_last", today).apply()
+        return today
+    }
+
+    // ---- Lock history / stats (real stored sessions only) ----
+    data class LockSession(val start: Long, val plannedEnd: Long, val actualEnd: Long)
+
+    private fun encodeLockHistory(list: List<LockSession>): String =
+        list.takeLast(400).joinToString(";") { "${it.start},${it.plannedEnd},${it.actualEnd}" }
+
+    private fun lockHistoryRaw(context: Context): List<LockSession> {
+        val raw = sp(context).getString("lock_history", "") ?: ""
+        if (raw.isBlank()) return emptyList()
+        return raw.split(";").mapNotNull { entry ->
+            val parts = entry.split(",")
+            if (parts.size != 3) null else try {
+                LockSession(parts[0].toLong(), parts[1].toLong(), parts[2].toLong())
+            } catch (e: Exception) { null }
+        }
+    }
+
+    fun lockHistory(context: Context): List<LockSession> {
+        // Make sure an expired lock is finalized before reading stats.
+        phoneLockActive(context)
+        return lockHistoryRaw(context)
+    }
+
+    private fun finalizePhoneLockHistory(context: Context, actualEnd: Long) {
+        val start = phoneLockStart(context)
+        if (start <= 0L || actualEnd <= 0L) return
+        val history = lockHistoryRaw(context).toMutableList()
+        val idx = history.indexOfLast { it.start == start && it.actualEnd == 0L }
+        if (idx >= 0) {
+            val old = history[idx]
+            history[idx] = old.copy(
+                actualEnd = actualEnd.coerceIn(old.start, old.plannedEnd)
+            )
+            sp(context).edit()
+                .putString("lock_history", encodeLockHistory(history)).commit()
+        }
+    }
+
+    /** Milliseconds locked on [date]; active session counts up to now. */
+    fun lockMillisForDate(context: Context, date: LocalDate): Long {
+        val zone = java.time.ZoneId.systemDefault()
+        val dayStart = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        val dayEnd = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        val now = System.currentTimeMillis()
+        return lockHistory(context).sumOf { session ->
+            val end = when {
+                session.actualEnd > 0L -> session.actualEnd
+                now < session.plannedEnd -> now
+                else -> session.plannedEnd
+            }
+            val overlapStart = maxOf(session.start, dayStart)
+            val overlapEnd = minOf(end, dayEnd)
+            (overlapEnd - overlapStart).coerceAtLeast(0L)
+        }
+    }
+
+    fun todayLockMillis(context: Context): Long =
+        lockMillisForDate(context, LocalDate.now())
+
+    fun totalLockMillis(context: Context): Long {
+        val now = System.currentTimeMillis()
+        return lockHistory(context).sumOf { session ->
+            val end = when {
+                session.actualEnd > 0L -> session.actualEnd
+                now < session.plannedEnd -> now
+                else -> session.plannedEnd
+            }
+            (end - session.start).coerceAtLeast(0L)
+        }
+    }
+
+    /** Consecutive days (ending today or yesterday) with any lock time. */
+    fun lockStreakDays(context: Context): Int {
+        var day = LocalDate.now()
+        if (lockMillisForDate(context, day) == 0L) day = day.minusDays(1)
+        var streak = 0
+        while (lockMillisForDate(context, day) > 0L) {
+            streak++
+            day = day.minusDays(1)
+            if (streak > 366) break
+        }
+        return streak
+    }
+
+    // ---- Emergency exit: 1 per calendar week (Mon-Sun) ----
+    private fun currentWeekKey(): String =
+        LocalDate.now()
+            .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+            .toString()
+
+    fun emergencyExitAvailable(context: Context): Boolean =
+        sp(context).getString("emergency_exit_week", "") != currentWeekKey()
+
+    /**
+     * Uses this week's emergency exit to end the running phone lock.
+     * Returns false (and changes nothing) if already used this week
+     * or no lock is running.
+     */
+    fun useEmergencyExit(context: Context): Boolean {
+        if (!emergencyExitAvailable(context)) return false
+        if (!phoneLockActive(context)) return false
+        sp(context).edit()
+            .putString("emergency_exit_week", currentWeekKey()).commit()
+        clearPhoneLock(context)
+        return true
+    }
+
+    // ---- Phone-lock daily schedule ----
+    fun phoneLockScheduleEnabled(context: Context): Boolean =
+        sp(context).getBoolean("phone_lock_schedule_enabled", false)
+
+    fun setPhoneLockScheduleEnabled(context: Context, value: Boolean) =
+        sp(context).edit().putBoolean("phone_lock_schedule_enabled", value).commit()
+
+    /** Start time, minutes from midnight. Default 22:30. */
+    fun phoneLockScheduleStart(context: Context): Int =
+        sp(context).getInt("phone_lock_schedule_start", 22 * 60 + 30)
+
+    fun phoneLockScheduleDuration(context: Context): Int =
+        sp(context).getInt("phone_lock_schedule_duration", 90)
+            .coerceIn(1, MAX_PHONE_LOCK_MINUTES)
+
+    fun setPhoneLockSchedule(context: Context, startMinute: Int, durationMinutes: Int) {
+        sp(context).edit()
+            .putInt("phone_lock_schedule_start", startMinute.coerceIn(0, 1439))
+            .putInt(
+                "phone_lock_schedule_duration",
+                durationMinutes.coerceIn(1, MAX_PHONE_LOCK_MINUTES)
+            )
+            .apply()
+    }
+
+    // ---- Eye breaks done today ----
+    fun eyeBreaksToday(context: Context): Int {
+        val prefs = sp(context)
+        return if (prefs.getString("eye_break_date", "") == LocalDate.now().toString()) {
+            prefs.getInt("eye_break_count", 0)
+        } else 0
+    }
+
+    fun addEyeBreak(context: Context): Int {
+        val next = eyeBreaksToday(context) + 1
+        sp(context).edit()
+            .putString("eye_break_date", LocalDate.now().toString())
+            .putInt("eye_break_count", next)
+            .apply()
+        return next
+    }
+
+    fun stepsTodayLast(context: Context): Int {
+        val prefs = sp(context)
+        return if (prefs.getString("step_date", "") == LocalDate.now().toString()) {
+            prefs.getInt("steps_today_last", 0)
+        } else 0
     }
 }

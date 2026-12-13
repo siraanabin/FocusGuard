@@ -9,7 +9,16 @@ import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.graphics.Color
+import android.graphics.PixelFormat
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.widget.LinearLayout
+import android.widget.TextView
 
 /**
  * Watches only which app window comes to the front
@@ -21,9 +30,11 @@ import android.view.accessibility.AccessibilityEvent
  *    sent Home first (always works), then the block screen is shown.
  * 2. Phone lock — while a phone-lock session is active (hard-capped
  *    at 24h in [Prefs], no PIN exit, always expires), turning the
- *    screen on turns it straight back off via
- *    GLOBAL_ACTION_LOCK_SCREEN. Incoming/active calls are never
- *    locked over.
+ *    screen on first shows the remaining lock time on a full-screen
+ *    countdown overlay for a short delay (2/3/4/5s, default 3s),
+ *    then turns it back off via GLOBAL_ACTION_LOCK_SCREEN. The
+ *    overlay consumes touches and offers no exit. Incoming/active
+ *    calls are never locked over.
  */
 class BlockerAccessibilityService : AccessibilityService() {
 
@@ -32,6 +43,18 @@ class BlockerAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var screenReceiver: BroadcastReceiver? = null
     private var polling = false
+
+    // Phone-lock countdown overlay state. graceDeadlineElapsed is in
+    // SystemClock.elapsedRealtime() time so clock changes cannot
+    // stretch or skip the delay.
+    private var countdownOverlay: View? = null
+    private var countdownRemainingText: TextView? = null
+    private var countdownOffInText: TextView? = null
+    private var graceDeadlineElapsed: Long = 0L
+    private var emergencyHolding = false
+    private var emergencyHoldStartElapsed: Long = 0L
+    private var emergencyText: TextView? = null
+    private var graceFrontPackage: String? = null
 
     // Packages that show the call UI. While one of these is in front,
     // or audio is in a call/ringing mode, the phone lock must not
@@ -55,6 +78,7 @@ class BlockerAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         polling = false
+        hideCountdown()
         handler.removeCallbacksAndMessages(null)
         screenReceiver?.let {
             try { unregisterReceiver(it) } catch (e: Exception) { /* already gone */ }
@@ -67,17 +91,25 @@ class BlockerAccessibilityService : AccessibilityService() {
         if (screenReceiver != null) return
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                if (intent.action == Intent.ACTION_SCREEN_ON ||
-                    intent.action == Intent.ACTION_USER_PRESENT
-                ) {
-                    // Screen just woke during a phone lock: off again.
-                    maybeLockScreen()
+                when (intent.action) {
+                    Intent.ACTION_SCREEN_ON,
+                    Intent.ACTION_USER_PRESENT -> {
+                        // Screen just woke during a phone lock: show the
+                        // remaining time briefly, then off again.
+                        maybeLockScreen()
+                    }
+                    Intent.ACTION_SCREEN_OFF -> {
+                        // User pressed power during the countdown: cancel
+                        // it so the next wake gets a fresh full delay.
+                        hideCountdown()
+                    }
                 }
             }
         }
         registerReceiver(receiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SCREEN_OFF)
         })
         screenReceiver = receiver
     }
@@ -106,14 +138,240 @@ class BlockerAccessibilityService : AccessibilityService() {
             audio.mode == AudioManager.MODE_RINGTONE
     }
 
-    /** Turns the screen off if a phone lock is active. No-op otherwise. */
+    /**
+     * Phone-lock enforcement. When the screen is on during a lock,
+     * show the remaining-time countdown overlay for the configured
+     * delay (default 3s), then turn the screen off. Repeated events
+     * during the countdown never extend it. Calls are exempt: any
+     * call UI / call audio cancels the countdown and no lock happens
+     * until the call ends (the poll then starts a fresh countdown).
+     */
     private fun maybeLockScreen(frontPackage: String? = null) {
-        if (!Prefs.phoneLockActive(this)) return
-        if (frontPackage != null && frontPackage in callPackages) return
-        if (inCall()) return
+        if (!Prefs.phoneLockActive(this)) {
+            hideCountdown()
+            return
+        }
+        if (frontPackage != null) graceFrontPackage = frontPackage
+        if (graceFrontPackage in callPackages || inCall()) {
+            hideCountdown()
+            return
+        }
         val power = getSystemService(PowerManager::class.java)
-        if (power?.isInteractive != true) return // screen already off
-        performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+        if (power?.isInteractive != true) {
+            // Screen already off; next wake starts a fresh countdown.
+            hideCountdown()
+            return
+        }
+        if (countdownOverlay != null) return // countdown already running
+        startCountdown()
+    }
+
+    private fun startCountdown() {
+        val delayMs = Prefs.phoneLockDelaySeconds(this) * 1000L
+        graceDeadlineElapsed = SystemClock.elapsedRealtime() + delayMs
+        showCountdownOverlay()
+        handler.post(countdownTick)
+    }
+
+    private val countdownTick = object : Runnable {
+        override fun run() {
+            if (countdownOverlay == null) return
+            // Lock expired, a call started, or screen went off during
+            // the delay: drop the overlay and do not lock.
+            if (!Prefs.phoneLockActive(this@BlockerAccessibilityService) ||
+                graceFrontPackage in callPackages || inCall()
+            ) {
+                hideCountdown()
+                return
+            }
+            val power = getSystemService(PowerManager::class.java)
+            if (power?.isInteractive != true) {
+                hideCountdown()
+                return
+            }
+            if (emergencyHolding) {
+                val heldMs = SystemClock.elapsedRealtime() - emergencyHoldStartElapsed
+                if (heldMs >= EMERGENCY_HOLD_MS) {
+                    emergencyHolding = false
+                    if (Prefs.useEmergencyExit(this@BlockerAccessibilityService)) {
+                        hideCountdown()
+                        return
+                    }
+                    emergencyText?.text =
+                        "Emergency exit already used this week"
+                } else {
+                    val remain = ((EMERGENCY_HOLD_MS - heldMs + 999L) / 1000L)
+                    emergencyText?.text = "Keep holding… ${remain}s"
+                }
+                // Screen-off countdown is paused while holding, so the
+                // hold can finish even with a 2s screen-on delay.
+                updateCountdownText(Prefs.phoneLockDelaySeconds(this@BlockerAccessibilityService) * 1000L)
+                handler.postDelayed(this, 100L)
+                return
+            }
+            val msLeft = graceDeadlineElapsed - SystemClock.elapsedRealtime()
+            if (msLeft <= 0L) {
+                hideCountdown()
+                performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN)
+                return
+            }
+            updateCountdownText(msLeft)
+            handler.postDelayed(this, 100L)
+        }
+    }
+
+    private fun updateCountdownText(msUntilOff: Long) {
+        val lockMsLeft = (Prefs.phoneLockEnd(this) - System.currentTimeMillis())
+            .coerceAtLeast(0L)
+        val totalSeconds = lockMsLeft / 1000L
+        countdownRemainingText?.text =
+            "%d:%02d:%02d".format(totalSeconds / 3600, (totalSeconds % 3600) / 60, totalSeconds % 60)
+        val offIn = ((msUntilOff + 999L) / 1000L).coerceAtLeast(1L)
+        countdownOffInText?.text = "Screen off in ${offIn}s"
+    }
+
+    private fun showCountdownOverlay() {
+        if (countdownOverlay != null) return
+        val density = resources.displayMetrics.density
+        fun dp(value: Int) = (value * density).toInt()
+
+        val remaining = TextView(this).apply {
+            textSize = 56f
+            setTextColor(Color.rgb(45, 212, 191))
+            gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        val offIn = TextView(this).apply {
+            textSize = 20f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+        }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setBackgroundColor(Color.rgb(11, 18, 32))
+            setPadding(dp(32), dp(32), dp(32), dp(32))
+            // Consume every touch: nothing underneath can be tapped
+            // during the delay, and there is no button/exit here.
+            setOnTouchListener { _, _ -> true }
+            addView(TextView(this@BlockerAccessibilityService).apply {
+                text = "📵 Phone lock"
+                textSize = 26f
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            })
+            addView(TextView(this@BlockerAccessibilityService).apply {
+                text = "Time remaining"
+                textSize = 16f
+                setTextColor(Color.argb(200, 255, 255, 255))
+                gravity = Gravity.CENTER
+                setPadding(0, dp(20), 0, dp(4))
+            })
+            addView(remaining)
+            addView(offIn.apply { setPadding(0, dp(16), 0, 0) })
+            addView(TextView(this@BlockerAccessibilityService).apply {
+                text = "Calls still come through."
+                textSize = 15f
+                setTextColor(Color.argb(200, 255, 255, 255))
+                gravity = Gravity.CENTER
+                setPadding(0, dp(20), 0, dp(24))
+            })
+            // Emergency exit lives ON the lock screen (the app cannot
+            // be opened during a lock): press-and-hold 2.5s, 1/week.
+            val exitAvailable = Prefs.emergencyExitAvailable(
+                this@BlockerAccessibilityService
+            )
+            val exitLabel = TextView(this@BlockerAccessibilityService).apply {
+                text = if (exitAvailable) {
+                    "Hold to emergency exit\n1 exit left this week"
+                } else {
+                    "Emergency exit used this week"
+                }
+                textSize = 17f
+                setTextColor(Color.rgb(45, 212, 191))
+                gravity = Gravity.CENTER
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setPadding(dp(28), dp(22), dp(28), dp(22))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.OVAL
+                    setColor(Color.rgb(18, 28, 26))
+                    setStroke(dp(2), Color.rgb(45, 212, 191))
+                }
+                setOnTouchListener { _, event ->
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> {
+                            if (Prefs.emergencyExitAvailable(
+                                    this@BlockerAccessibilityService
+                                )
+                            ) {
+                                emergencyHolding = true
+                                emergencyHoldStartElapsed =
+                                    SystemClock.elapsedRealtime()
+                            }
+                            true
+                        }
+                        MotionEvent.ACTION_UP,
+                        MotionEvent.ACTION_CANCEL -> {
+                            if (emergencyHolding) {
+                                emergencyHolding = false
+                                // Fresh full delay after a released hold.
+                                graceDeadlineElapsed = SystemClock.elapsedRealtime() +
+                                    Prefs.phoneLockDelaySeconds(
+                                        this@BlockerAccessibilityService
+                                    ) * 1000L
+                                text = "Hold to emergency exit\n1 exit left this week"
+                            }
+                            true
+                        }
+                        else -> true
+                    }
+                }
+            }
+            emergencyText = exitLabel
+            addView(exitLabel)
+        }
+        countdownRemainingText = remaining
+        countdownOffInText = offIn
+        updateCountdownText(
+            graceDeadlineElapsed - SystemClock.elapsedRealtime()
+        )
+
+        // TYPE_ACCESSIBILITY_OVERLAY needs no overlay permission and
+        // draws above other apps (including the lock screen keyguard
+        // area the service can reach). Full-screen + touch-consuming
+        // means no bypass taps during the delay.
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.OPAQUE
+        )
+        try {
+            getSystemService(WindowManager::class.java)?.addView(root, params)
+            countdownOverlay = root
+        } catch (e: Exception) {
+            // Overlay could not be shown: fall back to the old
+            // behaviour after the same delay, never instant-off.
+            countdownOverlay = root
+        }
+    }
+
+    private fun hideCountdown() {
+        handler.removeCallbacks(countdownTick)
+        countdownOverlay?.let { view ->
+            try {
+                getSystemService(WindowManager::class.java)?.removeView(view)
+            } catch (e: Exception) { /* not attached */ }
+        }
+        countdownOverlay = null
+        countdownRemainingText = null
+        countdownOffInText = null
+        emergencyText = null
+        emergencyHolding = false
+        graceDeadlineElapsed = 0L
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -179,4 +437,8 @@ class BlockerAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() = Unit
+
+    companion object {
+        private const val EMERGENCY_HOLD_MS = 2500L
+    }
 }

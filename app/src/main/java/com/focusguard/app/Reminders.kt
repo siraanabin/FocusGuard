@@ -16,6 +16,7 @@ object Reminders {
     const val ACTION_WATER_DRANK = "com.focusguard.app.WATER_DRANK"
     const val ACTION_EYE_DONE = "com.focusguard.app.EYE_DONE"
     const val ACTION_PHONE_LOCK_END = "com.focusguard.app.PHONE_LOCK_END"
+    const val ACTION_PHONE_LOCK_SCHEDULE = "com.focusguard.app.PHONE_LOCK_SCHEDULE"
 
     private const val CHANNEL_EYE = "eye_reminder"
     private const val CHANNEL_WATER = "water_reminder"
@@ -36,6 +37,7 @@ object Reminders {
     }
 
     fun scheduleAll(context: Context) {
+        schedulePhoneLockSchedule(context)
         if (Prefs.eyeEnabled(context)) schedule(context, ACTION_EYE, 20)
         if (Prefs.waterEnabled(context)) {
             schedule(context, ACTION_WATER, Prefs.waterIntervalMinutes(context))
@@ -73,6 +75,36 @@ object Reminders {
             .build()
         context.getSystemService(NotificationManager::class.java)
             ?.notify(ID_PHONE_LOCK_END, notification)
+    }
+
+
+    /** Next daily phone-lock schedule trigger (epoch millis), or 0 if off. */
+    fun nextPhoneLockScheduleAt(context: Context): Long {
+        if (!Prefs.phoneLockScheduleEnabled(context)) return 0L
+        val startMinute = Prefs.phoneLockScheduleStart(context)
+        val cal = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, startMinute / 60)
+            set(java.util.Calendar.MINUTE, startMinute % 60)
+            set(java.util.Calendar.SECOND, 0)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        if (cal.timeInMillis <= System.currentTimeMillis()) {
+            cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+        }
+        return cal.timeInMillis
+    }
+
+    fun schedulePhoneLockSchedule(context: Context) {
+        val triggerAt = nextPhoneLockScheduleAt(context)
+        val alarm = context.getSystemService(AlarmManager::class.java) ?: return
+        if (triggerAt <= 0L) {
+            alarm.cancel(pendingIntent(context, ACTION_PHONE_LOCK_SCHEDULE))
+            return
+        }
+        alarm.setAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP, triggerAt,
+            pendingIntent(context, ACTION_PHONE_LOCK_SCHEDULE)
+        )
     }
 
     fun cancelEye(context: Context) = cancel(context, ACTION_EYE)
@@ -183,7 +215,21 @@ class ReminderReceiver : BroadcastReceiver() {
                 Reminders.dismiss(context, Reminders.waterNotificationId())
             }
             Reminders.ACTION_EYE_DONE -> {
+                Prefs.addEyeBreak(context)
                 Reminders.dismiss(context, Reminders.eyeNotificationId())
+            }
+            Reminders.ACTION_PHONE_LOCK_SCHEDULE -> {
+                if (Prefs.phoneLockScheduleEnabled(context) &&
+                    !Prefs.phoneLockActive(context)
+                ) {
+                    // Hard 24h cap enforced inside startPhoneLock.
+                    Prefs.startPhoneLock(
+                        context, Prefs.phoneLockScheduleDuration(context)
+                    )
+                    Reminders.schedulePhoneLockEnd(context)
+                }
+                // Re-arm for tomorrow.
+                Reminders.schedulePhoneLockSchedule(context)
             }
             Reminders.ACTION_PHONE_LOCK_END -> {
                 // Only announce a lock that really expired; if a newer

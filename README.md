@@ -20,10 +20,13 @@ every release has the same signature.
   (overnight windows like 22:00–07:00 work). Optional **Strict mode**:
   stopping a session early — or editing the blocked list during one —
   requires your PIN.
-- **Phone lock** — for a preset or custom duration (1–1440 minutes, e.g. 1, 2, 45, 90; **hard-capped at
-  24 hours in code**) turning the screen on turns it straight back off
-  (`GLOBAL_ACTION_LOCK_SCREEN` from the Accessibility service). There is
-  **no PIN exit**; a clear warning shows the duration and end time
+- **Phone lock** — ruler picker / preset / custom duration (1–1440
+  minutes; **hard-capped at 24 hours in code**), plus Instant lock and
+  a daily phone-lock schedule. Turning the screen on shows the
+  remaining time for 2–5s (default 3s), then turns it back off
+  (`GLOBAL_ACTION_LOCK_SCREEN`). There is **no PIN exit**; the only
+  early exit is **1 emergency exit per week**, press-and-hold on the
+  lock screen itself. A clear warning shows duration and end time
   before starting. The end time is persisted, so the lock survives
   reboot/process death, and it **always expires by itself** at the end
   time (a notification announces the end). Incoming/active calls are
@@ -36,8 +39,13 @@ every release has the same signature.
 - **Step counter** — hardware `TYPE_STEP_COUNTER` sensor, daily goal,
   progress bar. Counts only on the phone; no account, no cloud.
 
-Everything is stored locally in SharedPreferences. No analytics, no ads,
-no internet permission at all.
+- **Home dashboard + Stats** — water/steps/today's lock time, streak,
+  next scheduled lock, emergency-exit status; Stats shows real stored
+  lock history (7-day bars, month calendar) and, only with Usage
+  Access permission, approximate real screen time. No fake numbers.
+
+Everything is stored locally in SharedPreferences. No analytics, no ads.
+Internet is used only for the GitHub update check.
 
 ## How blocking works (and its limits)
 
