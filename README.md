@@ -3,6 +3,16 @@
 A small, fully-offline Android app to fight phone addiction and look after
 your health. Kotlin + Jetpack Compose, minSdk 29 (Android 10+).
 
+## In-app update
+
+On launch and from Setup → App update, FocusGuard checks GitHub Releases
+(siraanabin/FocusGuard), downloads the universal APK with progress,
+verifies size/SHA-256, and opens the installer (allow "Install unknown
+apps" when asked). Releases are published by the GitHub Actions workflow.
+For updates to install over the old version, set the keystore secrets
+(ANDROID_KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD) so
+every release has the same signature.
+
 ## Features
 
 - **App blocker** — pick distracting apps, start a focus session

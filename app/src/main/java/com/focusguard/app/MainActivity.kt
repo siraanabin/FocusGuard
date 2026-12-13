@@ -68,6 +68,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -127,7 +129,21 @@ private enum class Tab(val label: String) { Home("Home"), Block("Block"), Health
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FocusGuardApp() {
+    val context = LocalContext.current
     var tab by remember { mutableStateOf(Tab.Home) }
+    var launchUpdate by remember { mutableStateOf<Updater.UpdateInfo?>(null) }
+    // Check GitHub Releases once on launch, like JET. Silent on failure
+    // (offline, no release yet) — manual check lives in the Setup tab.
+    LaunchedEffect(Unit) {
+        launchUpdate = try {
+            Updater.check(context)
+        } catch (e: Exception) {
+            null
+        }
+    }
+    launchUpdate?.let { info ->
+        UpdateDialog(info = info, onDismiss = { launchUpdate = null })
+    }
     Scaffold(
         containerColor = Bg,
         bottomBar = {
@@ -878,6 +894,129 @@ private fun HealthScreen() {
     }
 }
 
+/** Download + verify + install flow shared by launch dialog and Setup. */
+@Composable
+private fun UpdateDownloadButton(info: Updater.UpdateInfo) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var progress by remember { mutableStateOf<Int?>(null) }
+    var status by remember { mutableStateOf<String?>(null) }
+
+    Column {
+        progress?.let { percent ->
+            LinearProgressIndicator(
+                progress = { percent / 100f },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(Modifier.height(SmallGap))
+            Text("Downloading… $percent%", color = Color.White.copy(alpha = 0.85f))
+            Spacer(Modifier.height(SmallGap))
+        }
+        status?.let {
+            Text(it, color = Accent, lineHeight = 22.sp)
+            Spacer(Modifier.height(SmallGap))
+        }
+        Button(
+            enabled = progress == null,
+            onClick = {
+                if (!Updater.canInstall(context)) {
+                    status = "Allow FocusGuard to install apps, then tap again."
+                    Updater.openInstallPermissionSettings(context)
+                } else {
+                    progress = 0
+                    status = null
+                    scope.launch {
+                        try {
+                            val apk = Updater.download(context, info) { progress = it }
+                            status = "Download verified. Opening installer…"
+                            Updater.openInstaller(context, apk)
+                        } catch (e: Exception) {
+                            status = e.message ?: "Update failed. Try again."
+                        } finally {
+                            progress = null
+                        }
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(52.dp)
+        ) { Text("Download & install v${info.version}", fontWeight = FontWeight.SemiBold) }
+    }
+}
+
+@Composable
+private fun UpdateDialog(info: Updater.UpdateInfo, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Update available — v${info.version}") },
+        text = {
+            Column {
+                Text(
+                    "A new FocusGuard version is on GitHub Releases." +
+                        if (info.sizeBytes > 0)
+                            " Size: ${"%.1f".format(info.sizeBytes / 1024.0 / 1024.0)} MB."
+                        else "",
+                    lineHeight = 22.sp
+                )
+                Spacer(Modifier.height(InnerGap))
+                UpdateDownloadButton(info)
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Later") }
+        }
+    )
+}
+
+@Composable
+private fun UpdateCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var checking by remember { mutableStateOf(false) }
+    var info by remember { mutableStateOf<Updater.UpdateInfo?>(null) }
+    var status by remember { mutableStateOf<String?>(null) }
+
+    SectionCard("App update") {
+        Text(
+            "Installed version: v${Updater.currentVersion(context)}. " +
+                "Updates come from GitHub Releases (siraanabin/FocusGuard).",
+            color = Color.White.copy(alpha = 0.85f), lineHeight = 22.sp
+        )
+        Spacer(Modifier.height(InnerGap))
+        info?.let {
+            Text(
+                "v${it.version} is available.",
+                color = Accent, fontWeight = FontWeight.SemiBold
+            )
+            Spacer(Modifier.height(SmallGap))
+            UpdateDownloadButton(it)
+            Spacer(Modifier.height(SmallGap))
+        }
+        status?.let {
+            Text(it, color = Color.White.copy(alpha = 0.85f), lineHeight = 22.sp)
+            Spacer(Modifier.height(SmallGap))
+        }
+        OutlinedButton(
+            enabled = !checking,
+            onClick = {
+                checking = true
+                status = null
+                scope.launch {
+                    try {
+                        info = Updater.check(context)
+                        if (info == null) status = "You are on the latest version."
+                    } catch (e: Exception) {
+                        status = "Could not check for updates: ${e.message}"
+                    } finally {
+                        checking = false
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(52.dp)
+        ) { Text(if (checking) "Checking…" else "Check for updates") }
+    }
+}
+
 @Composable
 private fun SetupScreen() {
     val context = LocalContext.current
@@ -920,7 +1059,7 @@ private fun SetupScreen() {
     ) {
         Text("Setup & permissions", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
         Text(
-            "FocusGuard works fully offline. Nothing leaves your phone.",
+            "FocusGuard works offline; internet is used only to check GitHub for updates.",
             color = Color.White.copy(alpha = 0.7f)
         )
 
@@ -983,6 +1122,8 @@ private fun SetupScreen() {
                 )
             )
         }
+
+        UpdateCard()
 
         SectionCard("MIUI / HyperOS notes (Xiaomi, Redmi, POCO)") {
             Text(
