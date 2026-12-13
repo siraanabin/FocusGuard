@@ -10,6 +10,15 @@ your health. Kotlin + Jetpack Compose, minSdk 29 (Android 10+).
   (overnight windows like 22:00–07:00 work). Optional **Strict mode**:
   stopping a session early — or editing the blocked list during one —
   requires your PIN.
+- **Phone lock** — for a chosen duration (15m–24h, **hard-capped at
+  24 hours in code**) turning the screen on turns it straight back off
+  (`GLOBAL_ACTION_LOCK_SCREEN` from the Accessibility service). There is
+  **no PIN exit**; a clear warning shows the duration and end time
+  before starting. The end time is persisted, so the lock survives
+  reboot/process death, and it **always expires by itself** at the end
+  time (a notification announces the end). Incoming/active calls are
+  never locked over (call UI packages + audio call/ringing mode are
+  exempt).
 - **Eye reminder** — 20-20-20 rule: every 20 minutes a notification asks
   you to look ~20 feet away for 20 seconds. Only while the screen is on.
 - **Water reminder** — configurable interval (30–120 min), log glasses
@@ -28,16 +37,18 @@ Its configuration sets `canRetrieveWindowContent="false"`, so it cannot
 read screen content, messages or passwords. When a blocked app opens
 during an active session/schedule, FocusGuard shows its block screen.
 
-Honest limits: this is a self-control aid, not a lock. A determined user
-can turn the Accessibility service off in Settings or uninstall the app.
-That is by design — FocusGuard never tries to prevent uninstall or trap
-the user.
+Honest limits: the app blocker is a self-control aid — a determined
+user can turn the Accessibility service off in Settings or uninstall
+the app. The phone lock is stricter (no PIN exit, screen re-locks on
+wake) but it is still bounded: never more than 24 hours, calls always
+get through, and it always ends by itself. FocusGuard never tries to
+prevent uninstall.
 
 ## Permissions
 
 | Permission | Why |
 |---|---|
-| Accessibility service | Detect a blocked app opening (front-window package only) |
+| Accessibility service | Detect a blocked app opening (front-window package only); turn the screen back off during a phone lock |
 | Display over other apps | Block screen appears reliably, esp. on MIUI/HyperOS |
 | Notifications | Eye + water reminders |
 | Physical activity | Read the step-counter sensor |

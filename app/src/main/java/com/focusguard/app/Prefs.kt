@@ -63,6 +63,64 @@ object Prefs {
     fun blockingActive(context: Context): Boolean =
         sessionActive(context) || scheduleActiveNow(context)
 
+    // ---- Phone lock (no PIN exit, hard 24h cap, always expires) ----
+    /** Absolute maximum phone-lock duration: 24 hours. Never raise this. */
+    const val MAX_PHONE_LOCK_MINUTES = 24 * 60
+
+    fun phoneLockStart(context: Context): Long =
+        sp(context).getLong("phone_lock_start", 0L)
+
+    fun phoneLockEnd(context: Context): Long =
+        sp(context).getLong("phone_lock_end", 0L)
+
+    /**
+     * Starts a phone lock. Duration is hard-clamped to
+     * [1, MAX_PHONE_LOCK_MINUTES] in code, so no UI value, restored
+     * preference or future caller can ever lock the phone for more
+     * than 24 hours. Returns the persisted end time (epoch millis).
+     */
+    fun startPhoneLock(context: Context, durationMinutes: Int): Long {
+        val minutes = durationMinutes.coerceIn(1, MAX_PHONE_LOCK_MINUTES)
+        val start = System.currentTimeMillis()
+        val end = start + minutes * 60_000L
+        sp(context).edit()
+            .putLong("phone_lock_start", start)
+            .putLong("phone_lock_end", end)
+            .commit()
+        return end
+    }
+
+    fun clearPhoneLock(context: Context) {
+        sp(context).edit()
+            .remove("phone_lock_start")
+            .remove("phone_lock_end")
+            .commit()
+    }
+
+    /**
+     * True only while a phone lock is running. An expired lock is
+     * cleared here, so the session always auto-unlocks at its end
+     * time even if the process died or the phone rebooted meanwhile
+     * (start/end are persisted in SharedPreferences). A tampered or
+     * restored end time more than 24h after the start is clamped
+     * back to start + 24h.
+     */
+    fun phoneLockActive(context: Context): Boolean {
+        val start = phoneLockStart(context)
+        var end = phoneLockEnd(context)
+        if (start <= 0L || end <= 0L) return false
+        val maxEnd = start + MAX_PHONE_LOCK_MINUTES * 60_000L
+        if (end > maxEnd) {
+            end = maxEnd
+            sp(context).edit().putLong("phone_lock_end", end).commit()
+        }
+        if (System.currentTimeMillis() >= end) {
+            clearPhoneLock(context)
+            return false
+        }
+        return true
+    }
+
     // ---- PIN (stored only as a salted SHA-256 hash) ----
     fun hasPin(context: Context): Boolean =
         sp(context).getString("pin_hash", null) != null

@@ -15,11 +15,13 @@ object Reminders {
     const val ACTION_WATER = "com.focusguard.app.WATER_REMINDER"
     const val ACTION_WATER_DRANK = "com.focusguard.app.WATER_DRANK"
     const val ACTION_EYE_DONE = "com.focusguard.app.EYE_DONE"
+    const val ACTION_PHONE_LOCK_END = "com.focusguard.app.PHONE_LOCK_END"
 
     private const val CHANNEL_EYE = "eye_reminder"
     private const val CHANNEL_WATER = "water_reminder"
     private const val ID_EYE = 1001
     private const val ID_WATER = 1002
+    private const val ID_PHONE_LOCK_END = 1003
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -44,6 +46,34 @@ object Reminders {
 
     fun scheduleWater(context: Context) =
         schedule(context, ACTION_WATER, Prefs.waterIntervalMinutes(context))
+
+    /**
+     * Wakes the app at the phone-lock end time so the lock is cleared
+     * and the user is told, even if the screen stayed off the whole
+     * time. The lock also expires on its own in Prefs.phoneLockActive,
+     * so this alarm is a notification, not the unlock mechanism.
+     */
+    fun schedulePhoneLockEnd(context: Context) {
+        val end = Prefs.phoneLockEnd(context)
+        if (end <= System.currentTimeMillis()) return
+        val alarm = context.getSystemService(AlarmManager::class.java) ?: return
+        alarm.setAndAllowWhileIdle(
+            AlarmManager.RTC_WAKEUP, end, pendingIntent(context, ACTION_PHONE_LOCK_END)
+        )
+    }
+
+    fun showPhoneLockEndedNotification(context: Context) {
+        ensureChannels(context)
+        val notification = NotificationCompat.Builder(context, CHANNEL_EYE)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle("Phone lock ended 🔓")
+            .setContentText("Your FocusGuard phone lock is over. Welcome back.")
+            .setContentIntent(openAppIntent(context))
+            .setAutoCancel(true)
+            .build()
+        context.getSystemService(NotificationManager::class.java)
+            ?.notify(ID_PHONE_LOCK_END, notification)
+    }
 
     fun cancelEye(context: Context) = cancel(context, ACTION_EYE)
     fun cancelWater(context: Context) = cancel(context, ACTION_WATER)
@@ -155,6 +185,14 @@ class ReminderReceiver : BroadcastReceiver() {
             Reminders.ACTION_EYE_DONE -> {
                 Reminders.dismiss(context, Reminders.eyeNotificationId())
             }
+            Reminders.ACTION_PHONE_LOCK_END -> {
+                // Only announce a lock that really expired; if a newer
+                // lock is running, its own alarm will fire later.
+                if (!Prefs.phoneLockActive(context)) {
+                    Prefs.clearPhoneLock(context)
+                    Reminders.showPhoneLockEndedNotification(context)
+                }
+            }
         }
     }
 }
@@ -162,5 +200,12 @@ class ReminderReceiver : BroadcastReceiver() {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Reminders.scheduleAll(context)
+        // Phone lock persists across reboot: re-arm its end alarm, or
+        // clear it if it expired while the phone was off.
+        if (Prefs.phoneLockActive(context)) {
+            Reminders.schedulePhoneLockEnd(context)
+        } else {
+            Prefs.clearPhoneLock(context)
+        }
     }
 }

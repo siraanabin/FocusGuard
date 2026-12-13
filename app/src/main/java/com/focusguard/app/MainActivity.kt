@@ -80,6 +80,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+// One spacing scale used on every screen, so padding, card gaps and
+// alignment stay consistent instead of drifting screen by screen.
+private val ScreenPadding = 20.dp   // screen edge -> content
+private val CardPadding = 18.dp     // card edge -> card content
+private val SectionGap = 16.dp      // between cards / sections
+private val InnerGap = 12.dp        // between elements inside a card
+private val SmallGap = 8.dp         // tight pairs (label + control)
 
 private val Bg = Color(0xFF0B1220)
 private val CardBg = Color(0xFF16213A)
@@ -166,9 +178,12 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = CardBg)
     ) {
-        Column(Modifier.padding(16.dp)) {
-            Text(title, fontWeight = FontWeight.Bold, fontSize = 17.sp, color = Color.White)
-            Spacer(Modifier.height(10.dp))
+        Column(Modifier.padding(CardPadding)) {
+            Text(
+                title, fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                lineHeight = 24.sp, color = Color.White
+            )
+            Spacer(Modifier.height(InnerGap))
             content()
         }
     }
@@ -188,24 +203,28 @@ private fun HomeScreen() {
     var durationMinutes by remember { mutableIntStateOf(60) }
     var strict by remember { mutableStateOf(Prefs.strictMode(context)) }
     var showPinStop by remember { mutableStateOf(false) }
+    var lockDurationMinutes by remember { mutableIntStateOf(60) }
+    var showLockWarning by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
 
     val sessionEnd = Prefs.sessionEnd(context)
     val sessionActive = sessionEnd > now
     val blockedCount = Prefs.blockedApps(context).size
+    val phoneLockEnd = Prefs.phoneLockEnd(context)
+    val phoneLockActive = phoneLockEnd > now
     val accessibilityOn = isAccessibilityEnabled(context)
 
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(SectionGap)
     ) {
-        Text("🛡️ FocusGuard", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text("🛡️ FocusGuard", fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Color.White)
         Text(
             "Block distracting apps, rest your eyes, drink water, keep moving.",
-            color = Color.White.copy(alpha = 0.7f)
+            color = Color.White.copy(alpha = 0.7f), lineHeight = 22.sp
         )
 
         if (!accessibilityOn) {
@@ -231,7 +250,7 @@ private fun HomeScreen() {
                         if (Prefs.strictMode(context)) " • Strict mode (PIN needed to stop)" else "",
                     color = Color.White.copy(alpha = 0.8f)
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(InnerGap))
                 OutlinedButton(onClick = {
                     if (Prefs.strictMode(context) && Prefs.hasPin(context)) {
                         showPinStop = true
@@ -263,7 +282,7 @@ private fun HomeScreen() {
                         )
                     }
                 }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(InnerGap))
                 Button(
                     onClick = {
                         when {
@@ -283,12 +302,76 @@ private fun HomeScreen() {
                             }
                         }
                     },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Start blocking") }
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                ) { Text("Start blocking", fontWeight = FontWeight.SemiBold) }
             }
             message?.let {
                 Spacer(Modifier.height(8.dp))
                 Text(it, color = Accent)
+            }
+        }
+
+
+        SectionCard(if (phoneLockActive) "📵 Phone lock running" else "📵 Phone lock") {
+            if (phoneLockActive) {
+                val remaining = ((phoneLockEnd - now) / 1000).coerceAtLeast(0)
+                Text(
+                    "%d:%02d:%02d left".format(remaining / 3600, (remaining % 3600) / 60, remaining % 60),
+                    fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Accent
+                )
+                Spacer(Modifier.height(SmallGap))
+                Text(
+                    "Ends automatically at ${formatEndTime(phoneLockEnd)}. " +
+                        "There is no PIN exit — turning the screen on turns it " +
+                        "straight back off until then. Calls still come through.",
+                    color = Color.White.copy(alpha = 0.8f), lineHeight = 22.sp
+                )
+            } else {
+                Text(
+                    "Turn the screen on and it turns straight back off, until " +
+                        "the timer ends. No PIN exit. Calls still come through. " +
+                        "Maximum 24 hours.",
+                    color = Color.White.copy(alpha = 0.8f), lineHeight = 22.sp
+                )
+                Spacer(Modifier.height(InnerGap))
+                Text("Duration", color = Color.White.copy(alpha = 0.8f))
+                Spacer(Modifier.height(SmallGap))
+                listOf(
+                    listOf(15, 30, 60, 120),
+                    listOf(240, 480, 720, 1440)
+                ).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(SmallGap)) {
+                        row.forEach { minutes ->
+                            FilterChip(
+                                selected = lockDurationMinutes == minutes,
+                                onClick = { lockDurationMinutes = minutes },
+                                label = {
+                                    Text(
+                                        if (minutes < 60) "${minutes}m"
+                                        else "${minutes / 60}h"
+                                    )
+                                }
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(SmallGap))
+                }
+                Spacer(Modifier.height(SmallGap))
+                Button(
+                    onClick = {
+                        if (!accessibilityOn) {
+                            message = "Phone lock needs the Accessibility service — " +
+                                "turn it on in the Setup tab first."
+                        } else {
+                            showLockWarning = true
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                ) { Text("Lock my phone", fontWeight = FontWeight.SemiBold) }
             }
         }
 
@@ -297,12 +380,12 @@ private fun HomeScreen() {
                 "💧 Water: ${Prefs.waterToday(context)} / ${Prefs.waterGoal(context)} glasses",
                 color = Color.White
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(SmallGap))
             Text(
                 "👀 Eye reminder: " + if (Prefs.eyeEnabled(context)) "every 20 minutes" else "off",
                 color = Color.White
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(SmallGap))
             Text(
                 "🗓️ Daily schedule: " + if (Prefs.scheduleEnabled(context)) {
                     "${formatMinutes(Prefs.scheduleStart(context))} – ${formatMinutes(Prefs.scheduleEnd(context))}"
@@ -310,6 +393,39 @@ private fun HomeScreen() {
                 color = Color.White
             )
         }
+    }
+
+    if (showLockWarning) {
+        val endAt = System.currentTimeMillis() + lockDurationMinutes * 60_000L
+        AlertDialog(
+            onDismissRequest = { showLockWarning = false },
+            title = { Text("Lock your phone?") },
+            text = {
+                Text(
+                    "Duration: " +
+                        (if (lockDurationMinutes < 60) "$lockDurationMinutes minutes"
+                        else "${lockDurationMinutes / 60} hour(s)") +
+                        "\nEnds: ${formatEndTime(endAt)}" +
+                        "\n\nThere is NO PIN exit. Turning the screen on will " +
+                        "turn it straight back off until the timer ends. " +
+                        "Incoming and active calls still work. " +
+                        "The lock can never be longer than 24 hours and " +
+                        "always ends by itself.",
+                    lineHeight = 22.sp
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    // Hard 24h cap is enforced again inside startPhoneLock.
+                    Prefs.startPhoneLock(context, lockDurationMinutes)
+                    Reminders.schedulePhoneLockEnd(context)
+                    showLockWarning = false
+                }) { Text("I understand, lock it") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLockWarning = false }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showPinStop) {
@@ -368,10 +484,10 @@ private fun BlockScreenTab() {
     Column(
         Modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(SectionGap)
     ) {
-        Text("Block apps", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text("Block apps", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
         if (locked) {
             Text(
                 "🔒 Strict session running — the blocked list is locked until it ends.",
@@ -391,7 +507,7 @@ private fun BlockScreenTab() {
             Modifier
                 .fillMaxWidth()
                 .weight(1f),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(SmallGap)
         ) {
             items(visible, key = { it.packageName }) { app ->
                 val checked = app.packageName in blocked
@@ -401,12 +517,12 @@ private fun BlockScreenTab() {
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
-                        Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             Modifier
-                                .size(38.dp)
+                                .size(40.dp)
                                 .background(Accent.copy(alpha = 0.18f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
@@ -478,7 +594,7 @@ private fun BlockScreenTab() {
                 Text(if (Prefs.hasPin(context)) "Change PIN" else "Set PIN")
             }
             message?.let {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(SmallGap))
                 Text(it, color = Accent)
             }
         }
@@ -567,10 +683,10 @@ private fun HealthScreen() {
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(SectionGap)
     ) {
-        Text("Health", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text("Health", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
 
         SectionCard("👀 Eye reminder — 20-20-20") {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -623,13 +739,13 @@ private fun HealthScreen() {
                 "Today: $waterCount / $waterGoal glasses",
                 color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 17.sp
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(SmallGap))
             LinearProgressIndicator(
                 progress = (waterCount.toFloat() / waterGoal).coerceIn(0f, 1f),
                 modifier = Modifier.fillMaxWidth(),
                 color = Accent
             )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(InnerGap))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = { waterCount = Prefs.addWater(context, 1) }) {
                     Text("+1 glass")
@@ -675,7 +791,7 @@ private fun HealthScreen() {
                         "$steps steps today",
                         fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Accent
                     )
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(SmallGap))
                     LinearProgressIndicator(
                         progress = (steps.toFloat() / stepGoal).coerceIn(0f, 1f),
                         modifier = Modifier.fillMaxWidth(),
@@ -742,10 +858,10 @@ private fun SetupScreen() {
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(ScreenPadding),
+        verticalArrangement = Arrangement.spacedBy(SectionGap)
     ) {
-        Text("Setup & permissions", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text("Setup & permissions", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
         Text(
             "FocusGuard works fully offline. Nothing leaves your phone.",
             color = Color.White.copy(alpha = 0.7f)
@@ -838,10 +954,10 @@ private fun PermissionCard(
             color = if (granted) Accent else Color(0xFFF87171),
             fontWeight = FontWeight.Bold
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(SmallGap))
         Text(explanation, color = Color.White.copy(alpha = 0.85f))
         if (!granted) {
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(InnerGap))
             Button(onClick = onClick) { Text(buttonText) }
         }
     }
@@ -871,7 +987,7 @@ private fun PinDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword)
                 )
                 error?.let {
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(SmallGap))
                     Text(it, color = Color(0xFFF87171))
                 }
             }
@@ -894,6 +1010,11 @@ private fun isAccessibilityEnabled(context: Context): Boolean {
     ) ?: return false
     return enabled.split(':').any { it.startsWith(context.packageName) }
 }
+
+private fun formatEndTime(epochMillis: Long): String =
+    Instant.ofEpochMilli(epochMillis)
+        .atZone(ZoneId.systemDefault())
+        .format(DateTimeFormatter.ofPattern("EEE d MMM, h:mm a", Locale.ENGLISH))
 
 private fun formatMinutes(minutes: Int): String =
     "%02d:%02d".format(minutes / 60, minutes % 60)
