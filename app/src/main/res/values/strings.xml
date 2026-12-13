@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FocusGuard</string>
+    <string name="accessibility_service_label">FocusGuard App Blocker</string>
+    <string name="accessibility_service_description">Detects when a blocked app is opened during a focus session or schedule, and shows the FocusGuard block screen instead. It does not read screen content, typed text, or passwords.</string>
+</resources>
