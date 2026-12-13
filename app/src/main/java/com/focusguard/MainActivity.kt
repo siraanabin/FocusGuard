@@ -76,6 +76,31 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun AppRoot() {
     Store.rev
+    val ctx = LocalContext.current
+    var upd by remember { mutableStateOf<Updater.UpdateInfo?>(null) }
+    var updPct by remember { mutableIntStateOf(-1) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { upd = try { Updater.check(ctx) } catch (e: Exception) { null } }
+    upd?.let { info ->
+        AlertDialog(
+            onDismissRequest = { if (updPct < 0) upd = null },
+            title = { Text("Update available") },
+            text = { Text(if (updPct >= 0) "Downloading… $updPct%" else "FocusGuard v${info.version} is ready.") },
+            confirmButton = {
+                TextButton(enabled = updPct < 0, onClick = {
+                    if (!Updater.canInstall(ctx)) Updater.openInstallPermissionSettings(ctx)
+                    else scope.launch {
+                        updPct = 0
+                        try {
+                            val apk = Updater.download(ctx, info) { updPct = it }
+                            Updater.openInstaller(ctx, apk)
+                        } catch (e: Exception) { updPct = -1 }
+                    }
+                }) { Text("Update") }
+            },
+            dismissButton = { TextButton(enabled = updPct < 0, onClick = { upd = null }) { Text("Later") } }
+        )
+    }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showSched by rememberSaveable { mutableStateOf(false) }
     var onboard by remember { mutableStateOf(!Store.onboarded()) }
