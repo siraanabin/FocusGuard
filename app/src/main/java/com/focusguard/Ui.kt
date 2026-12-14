@@ -216,7 +216,7 @@ fun WheelPicker(items: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
             var d = selected - cur
             if (d > n / 2) d -= n else if (d < -n / 2) d += n
             val f = state.firstVisibleItemIndex + (if (state.firstVisibleItemScrollOffset > rowPx / 2) 1 else 0)
-            state.animateScrollToItem(f + d)
+            state.scrollToItem(f + d)
         }
     }
     Box(modifier.height(rowH * rows)) {
