@@ -124,11 +124,11 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Chip("−", false, Modifier.width(56.dp), col) { setTotal(total - 1) }
+                    RepeatChip("−", Modifier.width(56.dp), col) { setTotal(total - 1) }
                     Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                         Tx("Unlocks at ${Fmt.clock(now + total * 60000L)}", 13, C.T2)
                     }
-                    Chip("+", false, Modifier.width(56.dp), col) { setTotal(total + 1) }
+                    RepeatChip("+", Modifier.width(56.dp), col) { setTotal(total + 1) }
                 }
             }
 

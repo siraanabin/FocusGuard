@@ -95,6 +95,34 @@ fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, color: 
     ) { Tx(text, 14, if (selected) color else C.T2, FontWeight.SemiBold) }
 }
 
+/** Chip that repeats while held: tap = once, hold = auto +/- faster */
+@Composable
+fun RepeatChip(text: String, modifier: Modifier = Modifier, color: Color = C.Mint, onStep: () -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    val step by rememberUpdatedState(onStep)
+    Box(
+        modifier.heightIn(min = 48.dp).clip(shape)
+            .border(1.dp, C.Control, shape)
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = {
+                    step()
+                    val start = System.currentTimeMillis()
+                    var delayMs = 400L
+                    try {
+                        while (true) {
+                            val released = withTimeoutOrNull(delayMs) { tryAwaitRelease() }
+                            if (released == true) break
+                            step()
+                            delayMs = maxOf(60L, delayMs - 60L)
+                            if (System.currentTimeMillis() - start > 30000) break
+                        }
+                    } catch (_: Exception) {}
+                })
+            }.padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) { Tx(text, 14, C.T2, FontWeight.SemiBold) }
+}
+
 @Composable
 fun PrimaryButton(text: String, color: Color, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
