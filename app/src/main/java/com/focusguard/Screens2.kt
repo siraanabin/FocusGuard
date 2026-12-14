@@ -246,7 +246,7 @@ fun ScheduleEditor(initial: Schedule, all: List<Schedule>, onDismiss: () -> Unit
             FgField(s.name, { s = s.copy(name = it.take(24)) }, "Name")
             Segmented(listOf("Full Lock", "App Block"), if (s.mode == Mode.FULL) 0 else 1, listOf(C.Mint, C.Sky),
                 height = 52.dp, textSize = 14) { s = s.copy(mode = if (it == 0) Mode.FULL else Mode.APP) }
-            if (s.mode == Mode.APP) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Store.profiles().forEach { p -> Chip(p, p == s.profile, Modifier.width(118.dp), C.Sky) { s = s.copy(profile = p) } }
             }
             FgCard {
