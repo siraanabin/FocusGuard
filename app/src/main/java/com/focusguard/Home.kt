@@ -106,24 +106,18 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 if (mode == Mode.FULL) "Blocks the entire phone except ${Store.whitelist().size} whitelisted apps"
                 else "Blocks $profile apps only", 12, C.Muted
             )
-            Store.PROFILES.chunked(4).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    row.forEach { p -> Chip(p, p == profile, Modifier.weight(1f), col) { Store.setProfile(p) } }
-                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
 
             FgCard {
                 Tx("LOCK DURATION", 12, C.Muted, FontWeight.SemiBold, spacing = 1.2f)
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        WheelPicker((0..22).map { it.toString() }, h, { setTotal(it * 60 + m) })
+                        WheelPicker((0..22).map { it.toString() }, h, { setTotal(it * 60 + m) }, rowH = 40.dp)
                         Tx("hours", 12, C.Muted)
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        WheelPicker((0..59).map { "%02d".format(it) }, m, { setTotal(h * 60 + it) })
+                        WheelPicker((0..59).map { "%02d".format(it) }, m, { setTotal(h * 60 + it) }, rowH = 40.dp)
                         Tx("minutes", 12, C.Muted)
                     }
                 }
@@ -144,6 +138,16 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 }
             }
 
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Store.PROFILES.forEach { p ->
+                    Box(Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(10.dp))
+                        .background(if (p == profile) col.copy(alpha = .18f) else Color.Transparent)
+                        .border(1.dp, if (p == profile) col else C.Control, RoundedCornerShape(10.dp))
+                        .clickable { Store.setProfile(p) }, contentAlignment = Alignment.Center) {
+                        Tx(p, 11, if (p == profile) col else C.T2, FontWeight.SemiBold)
+                    }
+                }
+            }
             val allowedMin = (1320 - Store.lockedLast24h()).coerceAtLeast(0)
             PrimaryButton(if (mode == Mode.FULL) "Start Full Lock" else "Start App Block", col, canStart && allowedMin > 0) {
                 val dur = minOf(total, allowedMin)
@@ -159,16 +163,5 @@ fun HomeScreen(onSchedules: () -> Unit) {
             else if (noApps) Tx("Pick at least one app to block in the Block tab.", 12, C.Amber)
         }
 
-        val nx = ScheduleEngine.next(Store.schedules())
-        if (!running) FgCard(Modifier.clickable { onSchedules() }) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Tx("Schedules", 12, C.Muted, FontWeight.SemiBold, spacing = 1f)
-                    Tx(if (nx == null) "No schedule yet · tap to add" else "Next: ${nx.first.name} · ${Fmt.clock(nx.second)}", 14, C.T1)
-                    Tx("Emergency exits: ${Store.exitsLeft()} left · Resets Mon", 12, C.T2)
-                }
-                Tx("›", 22, C.Muted)
-            }
-        }
     }
 }
