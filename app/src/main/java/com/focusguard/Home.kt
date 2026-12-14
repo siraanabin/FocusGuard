@@ -151,6 +151,7 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 val cats = Store.PROFILES
                 val selIdx = cats.indexOf(profile).coerceAtLeast(0)
                 val centerOff = with(LocalDensity.current) { ((358 - 138) / 2).dp.roundToPx() }
+                val chipPx = with(LocalDensity.current) { 138.dp.roundToPx() }
                 val catState = rememberLazyListState(initialFirstVisibleItemIndex = cats.size * 500 + selIdx, initialFirstVisibleItemScrollOffset = -centerOff)
                 LaunchedEffect(profile, cats.size) {
                     val info = catState.layoutInfo
@@ -158,7 +159,7 @@ fun HomeScreen(onSchedules: () -> Unit) {
                         val center = catState.firstVisibleItemIndex + 1
                         val base = center - (center % cats.size) + selIdx
                         val target = listOf(base - cats.size, base, base + cats.size).minByOrNull { kotlin.math.abs(it - center) } ?: base
-                        val off = -((info.viewportSize.width - with(LocalDensity.current) { 138.dp.roundToPx() }) / 2)
+                        val off = -((info.viewportSize.width - chipPx) / 2)
                         catState.animateScrollToItem(target, off)
                     }
                 }
