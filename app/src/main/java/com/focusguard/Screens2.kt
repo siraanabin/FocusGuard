@@ -150,10 +150,8 @@ fun SettingsScreen(onSchedules: () -> Unit) {
             SwitchRow("20-20-20 Eye reminder", "Every 20 minutes: look 20 ft away for 20 seconds", Store.eye()) { Store.setEye(it); Eye.apply(ctx) }
             Spacer(Modifier.height(6.dp))
             Tx("Language", 12, C.Muted)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("English", Store.lang() == "en", Modifier.weight(1f)) { Store.setLang("en") }
-                Chip("বাংলা", Store.lang() == "bn", Modifier.weight(1f)) { Store.setLang("bn") }
-            }
+            Segmented(listOf("English", "বাংলা"), if (Store.lang() == "en") 0 else 1, listOf(C.Mint, C.Mint),
+                height = 52.dp, textSize = 14) { Store.setLang(if (it == 0) "en" else "bn") }
         }
         FgCard {
             Tx("The screen turns off with your normal phone timeout. FocusGuard is a commitment device: ADB and Android Safe Mode cannot be fully blocked without root.", 12, C.Muted)
@@ -246,10 +244,8 @@ fun ScheduleEditor(initial: Schedule, all: List<Schedule>, onDismiss: () -> Unit
         Column(Modifier.fillMaxSize().background(C.Canvas).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Tx(if (initial.id.isEmpty()) "New schedule" else "Edit schedule", 20, C.T1, FontWeight.Bold)
             FgField(s.name, { s = s.copy(name = it.take(24)) }, "Name")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Full Lock", s.mode == Mode.FULL, Modifier.weight(1f)) { s = s.copy(mode = Mode.FULL) }
-                Chip("App Block", s.mode == Mode.APP, Modifier.weight(1f), C.Sky) { s = s.copy(mode = Mode.APP) }
-            }
+            Segmented(listOf("Full Lock", "App Block"), if (s.mode == Mode.FULL) 0 else 1, listOf(C.Mint, C.Sky),
+                height = 52.dp, textSize = 14) { s = s.copy(mode = if (it == 0) Mode.FULL else Mode.APP) }
             if (s.mode == Mode.APP) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Store.PROFILES.forEach { p -> Chip(p, p == s.profile, Modifier.weight(1f), C.Sky) { s = s.copy(profile = p) } }
             }

@@ -264,3 +264,28 @@ fun WheelPicker(items: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
         }
     }
 }
+
+/** Segmented control with a pill that slides between options. */
+@Composable
+fun Segmented(labels: List<String>, selected: Int, colors: List<Color>, modifier: Modifier = Modifier,
+              height: Dp = 54.dp, textSize: Int = 15, onSelect: (Int) -> Unit) {
+    val n = labels.size
+    BoxWithConstraints(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF0E1714))
+            .border(1.dp, C.Hair, RoundedCornerShape(20.dp)).padding(5.dp)
+    ) {
+        val pillW = (maxWidth - 6.dp * (n - 1)) / n
+        val animX by animateDpAsState((pillW + 6.dp) * selected, tween(320, easing = FastOutSlowInEasing), label = "segX")
+        val pillCol by animateColorAsState(colors[selected.coerceIn(0, n - 1)].copy(alpha = .24f), tween(320), label = "segCol")
+        Box(Modifier.offset(x = animX).width(pillW).height(height - 10.dp)
+            .clip(RoundedCornerShape(15.dp)).background(pillCol))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            labels.forEachIndexed { i, label ->
+                Box(Modifier.weight(1f).height(height - 10.dp).clip(RoundedCornerShape(15.dp))
+                    .clickable { onSelect(i) }, contentAlignment = Alignment.Center) {
+                    Tx(label, textSize, if (i == selected) colors[i] else C.T1, FontWeight.SemiBold, single = true)
+                }
+            }
+        }
+    }
+}

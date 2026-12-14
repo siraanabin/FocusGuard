@@ -86,19 +86,8 @@ fun BlockScreen(onSchedules: (Mode?) -> Unit = {}) {
                 }
             }
         }
-        // Blocked / Whitelist bars
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF0E1714))
-            .border(1.dp, C.Hair, RoundedCornerShape(18.dp)).padding(5.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            listOf(0 to "Blocked (${blocked.size})", 1 to "Whitelist (${wl.size}/3)").forEach { (idx, label) ->
-                val sel = tab == idx
-                Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(14.dp))
-                    .background(if (sel) col.copy(alpha = .24f) else Color.Transparent)
-                    .clickable { tab = idx }, contentAlignment = Alignment.Center) {
-                    Tx(label, 14, if (sel) col else C.T1, FontWeight.SemiBold, single = true)
-                }
-            }
-        }
+        Segmented(listOf("Blocked (${blocked.size})", "Whitelist (${wl.size}/3)"), tab, listOf(col, col),
+            height = 50.dp, textSize = 14) { tab = it }
         FgCard {
             if (tab == 0) {
                 if (shown.isEmpty()) Tx("No apps yet. Tap View All.", 14, C.Muted)
@@ -206,10 +195,8 @@ fun AppPicker(startTab: Int, profile: String, locked: Boolean = false, onClose: 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Tx("Apps", 20, C.T1, FontWeight.Bold); Spacer(Modifier.weight(1f)); TextAction("Done") { onClose() }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Blocked (${blocked.size})", tab == 0, Modifier.weight(1f)) { tab = 0 }
-                Chip("Whitelist (${wl.size}/3)", tab == 1, Modifier.weight(1f)) { tab = 1 }
-            }
+            Segmented(listOf("Blocked (${blocked.size})", "Whitelist (${wl.size}/3)"), tab, listOf(C.Mint, C.Mint),
+                height = 52.dp, textSize = 14) { tab = it }
             Spacer(Modifier.height(8.dp))
             FgField(query, { query = it }, "Search apps...")
             Spacer(Modifier.height(8.dp))

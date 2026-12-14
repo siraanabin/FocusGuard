@@ -102,20 +102,8 @@ fun HomeScreen(onSchedules: () -> Unit) {
             }
         }
         run {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF0E1714))
-                .border(1.dp, C.Hair, RoundedCornerShape(22.dp)).padding(6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf(0 to "Full Lock", 1 to "App Block").forEach { (idx, label) ->
-                    val sel = modeIdx == idx
-                    val segCol = if (idx == 0) C.Mint else modeColor(Mode.APP, profile)
-                    Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(17.dp))
-                        .background(if (sel) segCol.copy(alpha = .24f) else Color.Transparent)
-                        .clickable { modeIdx = idx }, contentAlignment = Alignment.Center) {
-                        Tx(label, 17, if (sel) segCol else C.T1, FontWeight.SemiBold)
-                    }
-                }
-            }
-
+            Segmented(listOf("Full Lock", "App Block"), modeIdx, listOf(C.Mint, modeColor(Mode.APP, profile)),
+                height = 58.dp, textSize = 17) { modeIdx = it }
             FgCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
