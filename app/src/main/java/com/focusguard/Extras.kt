@@ -56,7 +56,7 @@ class EyeReceiver : BroadcastReceiver() {
     }
 }
 
-/** Center-screen eye break card: shows over other apps, counts down 20s, then disappears. */
+/** Small eye break card near the top quarter: shows over other apps, counts down 20s, then disappears. */
 object EyeOverlay {
     private var view: android.view.View? = null
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -70,7 +70,7 @@ object EyeOverlay {
             val card = android.widget.LinearLayout(c).apply {
                 orientation = android.widget.LinearLayout.VERTICAL
                 gravity = android.view.Gravity.CENTER
-                setPadding(dp(28), dp(24), dp(28), dp(20))
+                setPadding(dp(18), dp(12), dp(18), dp(10))
                 background = android.graphics.drawable.GradientDrawable().apply {
                     cornerRadius = dp(24).toFloat()
                     setColor(0xF20E1714.toInt())
@@ -83,7 +83,7 @@ object EyeOverlay {
                     gravity = android.view.Gravity.CENTER
                     if (bold) typeface = android.graphics.Typeface.DEFAULT_BOLD
                 }
-            val count = text("20", 44f, 0xFF14F1B2.toInt(), bold = true)
+            val count = text("20", 26f, 0xFF14F1B2.toInt(), bold = true)
             val done = android.widget.TextView(c).apply {
                 text = "Done"; textSize = 15f; setTextColor(0xFF14F1B2.toInt())
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -91,18 +91,18 @@ object EyeOverlay {
                 setPadding(dp(28), dp(10), dp(28), dp(10))
                 setOnClickListener { dismiss(c) }
             }
-            card.addView(text("Rest your eyes", 20f, 0xFFF8FAFC.toInt(), bold = true))
-            card.addView(text("Look 20 feet away", 14f, 0xFFCBD5E1.toInt()))
+            card.addView(text("Rest your eyes", 16f, 0xFFF8FAFC.toInt(), bold = true))
+            card.addView(text("Look 20 feet away", 12f, 0xFFCBD5E1.toInt()))
             card.addView(count)
             card.addView(done)
             val type = if (Build.VERSION.SDK_INT >= 26)
                 android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             else @Suppress("DEPRECATION") android.view.WindowManager.LayoutParams.TYPE_PHONE
             val params = android.view.WindowManager.LayoutParams(
-                dp(300), android.view.WindowManager.LayoutParams.WRAP_CONTENT, type,
+                dp(230), android.view.WindowManager.LayoutParams.WRAP_CONTENT, type,
                 android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
                 android.graphics.PixelFormat.TRANSLUCENT
-            ).apply { gravity = android.view.Gravity.CENTER }
+            ).apply { gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL; y = c.resources.displayMetrics.heightPixels / 4 }
             val wm = c.getSystemService(android.view.WindowManager::class.java)
             wm.addView(card, params)
             view = card
