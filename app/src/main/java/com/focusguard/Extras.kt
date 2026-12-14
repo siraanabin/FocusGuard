@@ -47,9 +47,85 @@ object Eye {
 class EyeReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         Store.init(c)
-        if (Store.eye() && c.getSystemService(PowerManager::class.java).isInteractive)
-            Notify.post(c, 4, "eye", "20-20-20 break", "Look 20 feet away for 20 seconds.")
+        if (Store.eye() && c.getSystemService(PowerManager::class.java).isInteractive) {
+            val fullLock = Store.isActive() && Store.mode() == Mode.FULL
+            if (fullLock || !EyeOverlay.show(c))
+                Notify.post(c, 4, "eye", "20-20-20 break", "Look 20 feet away for 20 seconds.")
+        }
         Eye.apply(c)
+    }
+}
+
+/** Center-screen eye break card: shows over other apps, counts down 20s, then disappears. */
+object EyeOverlay {
+    private var view: android.view.View? = null
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    fun show(c: Context): Boolean {
+        if (!android.provider.Settings.canDrawOverlays(c)) return false
+        return try {
+            dismiss(c)
+            val density = c.resources.displayMetrics.density
+            fun dp(v: Int) = (v * density).toInt()
+            val card = android.widget.LinearLayout(c).apply {
+                orientation = android.widget.LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                setPadding(dp(28), dp(24), dp(28), dp(20))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    cornerRadius = dp(24).toFloat()
+                    setColor(0xF20E1714.toInt())
+                    setStroke(dp(1), 0x6614F1B2)
+                }
+            }
+            fun text(t: String, size: Float, color: Int, bold: Boolean = false) =
+                android.widget.TextView(c).apply {
+                    text = t; textSize = size; setTextColor(color)
+                    gravity = android.view.Gravity.CENTER
+                    if (bold) typeface = android.graphics.Typeface.DEFAULT_BOLD
+                }
+            val count = text("20", 44f, 0xFF14F1B2.toInt(), bold = true)
+            val done = android.widget.TextView(c).apply {
+                text = "Done"; textSize = 15f; setTextColor(0xFF14F1B2.toInt())
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                gravity = android.view.Gravity.CENTER
+                setPadding(dp(28), dp(10), dp(28), dp(10))
+                setOnClickListener { dismiss(c) }
+            }
+            card.addView(text("Rest your eyes", 20f, 0xFFF8FAFC.toInt(), bold = true))
+            card.addView(text("Look 20 feet away", 14f, 0xFFCBD5E1.toInt()))
+            card.addView(count)
+            card.addView(done)
+            val type = if (Build.VERSION.SDK_INT >= 26)
+                android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else @Suppress("DEPRECATION") android.view.WindowManager.LayoutParams.TYPE_PHONE
+            val params = android.view.WindowManager.LayoutParams(
+                dp(300), android.view.WindowManager.LayoutParams.WRAP_CONTENT, type,
+                android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                android.graphics.PixelFormat.TRANSLUCENT
+            ).apply { gravity = android.view.Gravity.CENTER }
+            val wm = c.getSystemService(android.view.WindowManager::class.java)
+            wm.addView(card, params)
+            view = card
+            var left = 20
+            val tick = object : Runnable {
+                override fun run() {
+                    left--
+                    if (left <= 0) { dismiss(c); return }
+                    count.text = left.toString()
+                    handler.postDelayed(this, 1000)
+                }
+            }
+            handler.postDelayed(tick, 1000)
+            true
+        } catch (_: Exception) { false }
+    }
+
+    fun dismiss(c: Context) {
+        handler.removeCallbacksAndMessages(null)
+        view?.let {
+            try { c.getSystemService(android.view.WindowManager::class.java).removeView(it) } catch (_: Exception) {}
+        }
+        view = null
     }
 }
 
