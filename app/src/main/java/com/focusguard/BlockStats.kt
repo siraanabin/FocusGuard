@@ -44,59 +44,92 @@ import kotlinx.coroutines.*
 import kotlin.math.abs
 
 @Composable
-fun BlockScreen(onSchedules: () -> Unit = {}) {
+fun BlockScreen(onSchedules: (Mode?) -> Unit = {}) {
     val ctx = LocalContext.current
     Store.rev
     val profile = Store.profile()
     val shown = Store.apps(profile).toList()
     val blocked = Store.blocked(profile)
+    val wl = Store.whitelist()
     var picker by remember { mutableStateOf<Int?>(null) }
+    var tab by remember { mutableIntStateOf(0) }
+    var addOpen by remember { mutableStateOf(false) }
+    var delConfirm by remember { mutableStateOf(false) }
+    var newCat by remember { mutableStateOf("") }
     val avg = remember { Usage.avgMinPerApp(ctx) }
     val col = modeColor(Mode.APP, profile)
     val locked = Store.isActive()
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Tx("Block Rules", 20, C.T1, FontWeight.Bold); Spacer(Modifier.weight(1f))
-            TextAction("Schedules ›") { onSchedules() }
-            if (!locked) TextAction("+ Apps") { picker = 0 }
+            TextAction("+ Category") { if (!locked) addOpen = true }
+            TextAction("Delete", C.Danger) { if (!locked && Store.PROFILES.size > 1) delConfirm = true }
         }
         if (locked) Tx("Locked during session — changes unlock when it ends.", 12, C.Amber)
-        var newCat by remember { mutableStateOf("") }
-        Store.PROFILES.chunked(4).forEach { row ->
+        // Categories: always two lines, 4 per line (max 8)
+        val rows = Store.PROFILES.chunked(4)
+        repeat(2) { r ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { p -> Chip(p, p == profile, Modifier.weight(1f), modeColor(Mode.APP, p)) { if (!locked) Store.setProfile(p) } }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                for (i in 0..3) {
+                    val p = rows.getOrNull(r)?.getOrNull(i)
+                    if (p != null) Chip(p, p == profile, Modifier.weight(1f), modeColor(Mode.APP, p), height = 42.dp, textSize = 11) { if (!locked) Store.setProfile(p) }
+                    else Box(Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, C.Hair, RoundedCornerShape(16.dp)))
+                }
             }
         }
-        if (!locked) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) { FgField(newCat, { newCat = it.take(20) }, "New category (max 8)") }
-            Chip("+ Add", false, color = col) { if (Store.addProfile(newCat)) { Store.setProfile(newCat.trim()); newCat = "" } }
-            if (Store.PROFILES.size > 1) Chip("Delete", false, color = C.Danger) { Store.removeProfile(profile) }
+        // Blocked / Whitelist bars
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color(0xFF0E1714))
+            .border(1.dp, C.Hair, RoundedCornerShape(18.dp)).padding(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf(0 to "Blocked (${blocked.size})", 1 to "Whitelist (${wl.size}/3)").forEach { (idx, label) ->
+                val sel = tab == idx
+                Box(Modifier.weight(1f).height(40.dp).clip(RoundedCornerShape(14.dp))
+                    .background(if (sel) col.copy(alpha = .24f) else Color.Transparent)
+                    .clickable { tab = idx }, contentAlignment = Alignment.Center) {
+                    Tx(label, 14, if (sel) col else C.T1, FontWeight.SemiBold, single = true)
+                }
+            }
         }
         FgCard {
-            if (shown.isEmpty()) Tx("No apps yet. Tap + Apps.", 14, C.Muted)
-            shown.take(4).forEach { p ->
-                val on = p in blocked
-                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Padlock(on, if (on) col else C.Muted)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Tx(Perm.label(ctx, p), 15, C.T1, FontWeight.SemiBold)
-                        avg[p]?.let { Tx("${Fmt.durShort(it)}/day", 12, C.T2) }
+            if (tab == 0) {
+                if (shown.isEmpty()) Tx("No apps yet. Tap View All.", 14, C.Muted)
+                shown.take(4).forEach { p ->
+                    val on = p in blocked
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Padlock(on, if (on) col else C.Muted)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Tx(Perm.label(ctx, p), 15, C.T1, FontWeight.SemiBold, single = true)
+                            avg[p]?.let { Tx("${Fmt.durShort(it)}/day", 12, C.T2) }
+                        }
+                        Switch(checked = on, enabled = !locked, onCheckedChange = { Store.setBlocked(profile, if (it) blocked + p else blocked - p) },
+                            colors = SwitchDefaults.colors(checkedTrackColor = col, checkedThumbColor = C.OnMint))
                     }
-                    Switch(checked = on, enabled = !locked, onCheckedChange = { Store.setBlocked(profile, if (it) blocked + p else blocked - p) },
-                        colors = SwitchDefaults.colors(checkedTrackColor = col, checkedThumbColor = C.OnMint))
+                }
+            } else {
+                if (wl.isEmpty()) Tx("No whitelist apps. Tap View All.", 14, C.Muted)
+                wl.take(4).forEach { p ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Padlock(false, C.Mint)
+                        Spacer(Modifier.width(12.dp))
+                        Tx(Perm.label(ctx, p), 15, C.T1, FontWeight.SemiBold, modifier = Modifier.weight(1f), single = true)
+                        Switch(checked = true, enabled = !locked, onCheckedChange = { if (!it) Store.setWhitelist(wl - p) },
+                            colors = SwitchDefaults.colors(checkedTrackColor = C.Mint, checkedThumbColor = C.OnMint))
+                    }
                 }
             }
-            if (shown.size > 4) Tx("+${shown.size - 4} more in the picker", 12, C.Muted)
+        }
+        Box(Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF0E1714)).border(1.dp, C.Hair, RoundedCornerShape(14.dp))
+            .clickable { picker = tab }, contentAlignment = Alignment.Center) {
+            Tx("View All  ›", 14, C.T1, FontWeight.SemiBold)
         }
         FgCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Tx("Whitelist · $profile", 14, C.T1, FontWeight.SemiBold)
-                    Tx(Store.whitelist().joinToString(" · ") { Perm.label(ctx, it) }.ifBlank { "None selected" }, 12, C.T2)
-                }
-                if (!locked) TextAction("Manage (${Store.whitelist().size}/3)") { picker = 1 }
+            Tx("SCHEDULE", 12, C.Muted, FontWeight.SemiBold, spacing = 1.2f)
+            Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Full Lock", false, Modifier.weight(1f), C.Mint, height = 44.dp, textSize = 14) { onSchedules(Mode.FULL) }
+                Chip("App Block", false, Modifier.weight(1f), C.Sky, height = 44.dp, textSize = 14) { onSchedules(Mode.APP) }
             }
         }
         FgCard {
@@ -109,11 +142,34 @@ fun BlockScreen(onSchedules: () -> Unit = {}) {
             }
         }
     }
-    picker?.let { AppPicker(it, profile) { picker = null } }
+    if (addOpen) AlertDialog(
+        onDismissRequest = { addOpen = false }, containerColor = C.Elev,
+        title = { Tx("New category", 18, C.T1, FontWeight.Bold) },
+        text = {
+            Column {
+                FgField(newCat, { newCat = it.take(20) }, "Category name (max 8)")
+                if (Store.PROFILES.size >= 8) Tx("Maximum 8 categories.", 12, C.Amber)
+            }
+        },
+        confirmButton = {
+            TextAction("Add", C.Mint) {
+                if (Store.addProfile(newCat)) { Store.setProfile(newCat.trim()); newCat = ""; addOpen = false }
+            }
+        },
+        dismissButton = { TextAction("Cancel", C.T2) { addOpen = false } }
+    )
+    if (delConfirm) AlertDialog(
+        onDismissRequest = { delConfirm = false }, containerColor = C.Elev,
+        title = { Tx("Delete \"$profile\"?", 18, C.T1, FontWeight.Bold) },
+        text = { Tx("Its blocked and whitelist lists will be removed.", 14, C.T2) },
+        confirmButton = { TextAction("Delete", C.Danger) { Store.removeProfile(profile); delConfirm = false } },
+        dismissButton = { TextAction("Cancel", C.T2) { delConfirm = false } }
+    )
+    picker?.let { AppPicker(it, profile, locked) { picker = null } }
 }
 
 @Composable
-fun AppPicker(startTab: Int, profile: String, onClose: () -> Unit) {
+fun AppPicker(startTab: Int, profile: String, locked: Boolean = false, onClose: () -> Unit) {
     val ctx = LocalContext.current
     Store.rev
     var tab by remember { mutableIntStateOf(startTab) }
@@ -144,14 +200,14 @@ fun AppPicker(startTab: Int, profile: String, onClose: () -> Unit) {
             LazyColumn(Modifier.weight(1f)) {
                 items(list, key = { it.first }) { (pkg, label) ->
                     val checked = if (tab == 0) pkg in blocked else pkg in wl
-                    val locked = tab == 1 && !checked && wl.size >= 3
-                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(enabled = !locked) {
+                    val wlFull = tab == 1 && !checked && wl.size >= 3
+                    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(enabled = !locked && !wlFull) {
                         if (tab == 0) {
                             if (checked) { Store.setBlocked(profile, blocked - pkg) }
                             else { Store.setApps(profile, apps + pkg); Store.setBlocked(profile, blocked + pkg) }
                         } else Store.setWhitelist(if (checked) wl - pkg else wl + pkg)
                     }, verticalAlignment = Alignment.CenterVertically) {
-                        Tx(label, 15, if (locked) C.Muted else C.T1, modifier = Modifier.weight(1f))
+                        Tx(label, 15, if (wlFull) C.Muted else C.T1, modifier = Modifier.weight(1f))
                         Checkbox(checked, null, colors = CheckboxDefaults.colors(checkedColor = C.Mint, checkmarkColor = C.OnMint))
                     }
                 }

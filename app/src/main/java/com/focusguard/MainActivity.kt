@@ -110,6 +110,7 @@ fun AppRoot() {
     }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var showSched by rememberSaveable { mutableStateOf(false) }
+    var schedMode by rememberSaveable { mutableIntStateOf(-1) }
     var onboard by remember { mutableStateOf(!Store.onboarded()) }
     val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Store.touch() }
     LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notif.launch(Manifest.permission.POST_NOTIFICATIONS) }
@@ -130,12 +131,12 @@ fun AppRoot() {
 
     Column(Modifier.fillMaxSize().background(C.Canvas)) {
         Box(Modifier.weight(1f)) {
-            if (showSched) SchedulesScreen { showSched = false }
+            if (showSched) SchedulesScreen({ showSched = false }, if (schedMode >= 0) Mode.entries[schedMode] else null)
             else when (tab) {
-                0 -> HomeScreen { showSched = true }
-                1 -> BlockScreen { showSched = true }
+                0 -> HomeScreen { schedMode = -1; showSched = true }
+                1 -> BlockScreen { m -> schedMode = m?.ordinal ?: -1; showSched = true }
                 2 -> StatsScreen()
-                else -> SettingsScreen { showSched = true }
+                else -> SettingsScreen { schedMode = -1; showSched = true }
             }
         }
         Row(Modifier.fillMaxWidth().background(C.Card).border(1.dp, C.Hair)) {

@@ -169,10 +169,11 @@ fun SettingsScreen(onSchedules: () -> Unit) {
 }
 
 @Composable
-fun SchedulesScreen(onBack: () -> Unit) {
+fun SchedulesScreen(onBack: () -> Unit, filter: Mode? = null) {
     val ctx = LocalContext.current
     Store.rev
     val list = Store.schedules()
+    val shownList = if (filter == null) list else list.filter { it.mode == filter }
     var editing by remember { mutableStateOf<Schedule?>(null) }
     fun save(l: List<Schedule>) { Store.saveSchedules(l); ScheduleEngine.reschedule(ctx) }
     fun locked(): Boolean { if (Store.isActive()) { Toast.makeText(ctx, "Schedules are locked during a session", Toast.LENGTH_SHORT).show(); return true }; return false }
@@ -184,9 +185,9 @@ fun SchedulesScreen(onBack: () -> Unit) {
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextAction("‹ Back", C.T2) { onBack() }; Tx("Schedules", 20, C.T1, FontWeight.Bold)
+            TextAction("‹ Back", C.T2) { onBack() }; Tx(if (filter == Mode.FULL) "Full Lock Schedules" else if (filter == Mode.APP) "App Block Schedules" else "Schedules", 20, C.T1, FontWeight.Bold)
         }
-        if (list.isEmpty()) {
+        if (shownList.isEmpty()) {
             FgCard {
                 Tx("No schedules yet", 15, C.T1, FontWeight.SemiBold)
                 Tx("Rule: in any 24 hours, at least 2 hours stay unlocked.", 12, C.Muted)
@@ -199,7 +200,7 @@ fun SchedulesScreen(onBack: () -> Unit) {
             }
         }
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(list, key = { it.id }) { s ->
+            items(shownList, key = { it.id }) { s ->
                 FgCard(Modifier.clickable { if (!locked()) editing = s }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -224,7 +225,7 @@ fun SchedulesScreen(onBack: () -> Unit) {
             }
         }
         PrimaryButton("+ Add schedule", C.Mint) {
-            if (!locked()) editing = Schedule("", "New schedule", 22 * 60, 60, setOf(1, 2, 3, 4, 5), Mode.FULL, "Deep Work", "", true)
+            if (!locked()) editing = Schedule("", "New schedule", 22 * 60, 60, setOf(1, 2, 3, 4, 5), filter ?: Mode.FULL, "Deep Work", "", true)
         }
     }
     editing?.let { e ->
