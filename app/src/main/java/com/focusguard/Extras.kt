@@ -36,8 +36,11 @@ object Eye {
     fun apply(c: Context) {
         val am = c.getSystemService(AlarmManager::class.java)
         val pi = PendingIntent.getBroadcast(c, 3, Intent(c, EyeReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        if (Store.eye()) am.setInexactRepeating(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + 20 * 60_000L, 20 * 60_000L, pi)
-        else am.cancel(pi)
+        if (Store.eye()) {
+            val at = SystemClock.elapsedRealtime() + 20 * 60_000L
+            try { am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi) }
+            catch (_: Exception) { am.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, pi) }
+        } else am.cancel(pi)
     }
 }
 
@@ -46,6 +49,7 @@ class EyeReceiver : BroadcastReceiver() {
         Store.init(c)
         if (Store.eye() && c.getSystemService(PowerManager::class.java).isInteractive)
             Notify.post(c, 4, "eye", "20-20-20 break", "Look 20 feet away for 20 seconds.")
+        Eye.apply(c)
     }
 }
 

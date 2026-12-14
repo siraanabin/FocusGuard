@@ -197,7 +197,7 @@ object Store {
     fun setProtect(b: Boolean) = setDelayed("protect", b, true)
     fun guard() = delayed("guard", false)
     fun setGuard(b: Boolean) = setDelayed("guard", b, false)
-    fun eye() = sp.getBoolean("eye", false)
+    fun eye() = sp.getBoolean("eye", true)
     fun setEye(b: Boolean) { sp.edit().putBoolean("eye", b).apply(); touch() }
     var langV by mutableIntStateOf(0)
         private set
