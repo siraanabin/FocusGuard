@@ -21,6 +21,15 @@ object Usage {
     }
 
     /** average minutes per day over the last 7 days, per package */
+    fun todayMinPerApp(c: Context): Map<String, Int> {
+        if (!granted(c)) return emptyMap()
+        return try {
+            val usm = c.getSystemService(UsageStatsManager::class.java); val now = System.currentTimeMillis()
+            val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            usm.queryAndAggregateUsageStats(start, now).mapValues { (it.value.totalTimeInForeground / 60000).toInt() }
+        } catch (_: Exception) { emptyMap() }
+    }
+
     fun avgMinPerApp(c: Context): Map<String, Int> {
         if (!granted(c)) return emptyMap()
         return try {

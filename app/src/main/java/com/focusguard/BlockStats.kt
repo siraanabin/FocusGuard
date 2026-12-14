@@ -166,8 +166,8 @@ fun StatsScreen() {
     Store.rev
     var pickups by remember { mutableIntStateOf(-1) }
     LaunchedEffect(Unit) { withContext(Dispatchers.Default) { Usage.capture(ctx); pickups = if (Usage.granted(ctx)) Usage.pickups(ctx, java.time.LocalDate.now()) else -1 } }
-    val avgMap = remember { Usage.avgMinPerApp(ctx) }
-    val top = Store.apps(Store.profile()).maxByOrNull { avgMap[it] ?: 0 }?.let { "${Perm.label(ctx, it)} (${Fmt.durShort(avgMap[it] ?: 0)}/day)" } ?: "–"
+    val todayMap = remember { Usage.todayMinPerApp(ctx) }
+    val top = todayMap.filterKeys { it != ctx.packageName }.maxByOrNull { it.value }?.let { "${Perm.label(ctx, it.key)} (${Fmt.durShort(it.value)} today)" } ?: "–"
     val rc = remember(Store.rev) { Usage.reclaimed() }
     val by = Store.minutesByDay()
     val today = java.time.LocalDate.now()
