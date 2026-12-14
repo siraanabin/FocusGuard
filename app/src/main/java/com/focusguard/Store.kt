@@ -54,6 +54,13 @@ object Store {
         touch()
     }
 
+    /** upgrade running App Block to Full (phone) Lock, same end time */
+    fun upgradeToFull() {
+        if (!isActive()) return
+        sp.edit().putString("sMode", Mode.FULL.name).apply()
+        touch()
+    }
+
     /** extend the running session, never beyond capMin minutes from its start */
     fun extendBy(mins: Int, capMin: Int) {
         val ew = endWall(); if (ew == 0L) return

@@ -89,7 +89,14 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 Tx(Fmt.timer(Store.remainingMs()), 40, C.T1, FontWeight.Bold, mono = true)
                 Tx("Unlocks at ${Fmt.clock(Store.endWall())}", 13, C.T2)
                 Spacer(Modifier.height(8.dp))
-                Chip("+15m", false, color = col) { Store.extendBy(15, 1320) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Chip("+15m", false, color = col) { Store.extendBy(15, 1320) }
+                    Chip("Switch to Phone Lock", true, color = C.Mint) {
+                        Store.upgradeToFull()
+                        Perm.startService(ctx)
+                        ctx.startActivity(Intent(ctx, LockActivity::class.java))
+                    }
+                }
             }
             SafetyZone(allowUndo = true)
         } else {
