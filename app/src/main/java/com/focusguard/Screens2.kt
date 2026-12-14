@@ -75,7 +75,7 @@ fun SettingsScreen(onSchedules: () -> Unit) {
     val miss = Perm.missing(ctx)
     fun open(i: Intent) { try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
     fun hoursLeft(key: String) = (Store.pendingOff(key) - System.currentTimeMillis() + 3599999) / 3600000
-    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Tx("Settings", 20, C.T1, FontWeight.Bold); Spacer(Modifier.weight(1f))
             Box(Modifier.clip(RoundedCornerShape(20.dp)).background((if (miss > 0) C.Amber else C.Mint).copy(alpha = .14f)).padding(horizontal = 12.dp, vertical = 6.dp)) {
