@@ -49,8 +49,11 @@ object Updater {
             setRequestProperty("User-Agent", "FocusGuard-Updater")
         }
         if (conn.responseCode != 200) {
+            val code = conn.responseCode
             conn.disconnect()
-            throw IllegalStateException("GitHub returned HTTP ${conn.responseCode}")
+            // API rate limit (403): fall back to the web redirect, no API needed.
+            if (code == 403 || code == 429) return@withContext checkViaRedirect(context)
+            throw IllegalStateException("GitHub returned HTTP $code")
         }
         val body = conn.inputStream.bufferedReader().use { it.readText() }
         conn.disconnect()
@@ -81,6 +84,25 @@ object Updater {
         }
         val url = apkUrl ?: return@withContext null
         UpdateInfo(tag, url, size, sha, json.optString("body"))
+    }
+
+    /** github.com/.../releases/latest redirects to .../releases/tag/vX.Y.Z */
+    private fun checkViaRedirect(context: Context): UpdateInfo? {
+        val conn = (URL("https://github.com/siraanabin/FocusGuard/releases/latest")
+            .openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000; readTimeout = 15_000
+            instanceFollowRedirects = false
+            setRequestProperty("User-Agent", "FocusGuard-Updater")
+        }
+        val loc = conn.getHeaderField("Location") ?: run { conn.disconnect(); return null }
+        conn.disconnect()
+        val tag = loc.substringAfterLast("/tag/").removePrefix("v").trim()
+        if (tag.isEmpty() || !isNewer(tag, currentVersion(context))) return null
+        return UpdateInfo(
+            tag,
+            "https://github.com/siraanabin/FocusGuard/releases/download/v$tag/FocusGuard-v$tag.apk",
+            0L, null, ""
+        )
     }
 
     private fun isNewer(remote: String, local: String): Boolean {
