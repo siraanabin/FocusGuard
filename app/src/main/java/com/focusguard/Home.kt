@@ -64,8 +64,8 @@ fun HomeScreen(onSchedules: () -> Unit) {
     val canStart = a11y && !noApps && (!Store.isActive() || (running && mode == Mode.FULL))
 
     Column(
-        Modifier.fillMaxSize().then(if (LocalDensity.current.fontScale > 1.05f) Modifier else Modifier).padding(horizontal = 18.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Tx("FocusGuard", 20, C.T1, FontWeight.Bold)
@@ -95,49 +95,57 @@ fun HomeScreen(onSchedules: () -> Unit) {
             }
         }
         run {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Full Lock", mode == Mode.FULL, Modifier.weight(1f), C.Mint) { modeIdx = 0 }
-                Chip("App Block", mode == Mode.APP, Modifier.weight(1f), modeColor(Mode.APP, profile)) { modeIdx = 1 }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF0E1714))
+                .border(1.dp, C.Hair, RoundedCornerShape(22.dp)).padding(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0 to "Full Lock", 1 to "App Block").forEach { (idx, label) ->
+                    val sel = modeIdx == idx
+                    val segCol = if (idx == 0) C.Mint else modeColor(Mode.APP, profile)
+                    Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(17.dp))
+                        .background(if (sel) segCol.copy(alpha = .24f) else Color.Transparent)
+                        .clickable { modeIdx = idx }, contentAlignment = Alignment.Center) {
+                        Tx(label, 17, if (sel) segCol else C.T1, FontWeight.SemiBold)
+                    }
+                }
             }
 
             FgCard {
-                Tx("LOCK DURATION", 12, C.Muted, FontWeight.SemiBold, spacing = 1.2f)
-                Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        WheelPicker((0..22).map { it.toString() }, h, { setTotal(it * 60 + m) }, rowH = 34.dp)
-                        Tx("hours", 12, C.Muted)
+                        WheelPicker((0..22).map { it.toString() }, h, { setTotal(it * 60 + m) }, rows = 5, rowH = 42.dp, textSize = 32, accent = col)
+                        Tx("hours", 14, C.Muted)
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        WheelPicker((0..59).map { "%02d".format(it) }, m, { setTotal(h * 60 + it) }, rowH = 34.dp)
-                        Tx("minutes", 12, C.Muted)
+                        WheelPicker((0..59).map { "%02d".format(it) }, m, { setTotal(h * 60 + it) }, rows = 5, rowH = 42.dp, textSize = 32, accent = col)
+                        Tx("minutes", 14, C.Muted)
                     }
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    RepeatChip("−", Modifier.width(56.dp), col) { setTotal(total - 1) }
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Tx("Unlocks at ${Fmt.clock(now + total * 60000L)}", 13, C.T2)
+                    RepeatChip("−", Modifier.width(58.dp), col) { setTotal(total - 1) }
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Tx("Unlocks at ", 16, C.T1)
+                        Tx(Fmt.clock(now + total * 60000L), 16, col, FontWeight.Bold)
                     }
-                    RepeatChip("+", Modifier.width(56.dp), col) { setTotal(total + 1) }
+                    RepeatChip("+", Modifier.width(58.dp), col) { setTotal(total + 1) }
                 }
             }
 
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(15 to "15m", 30 to "30m", 60 to "1h", 120 to "2h", 240 to "4h").forEach { (v, t) ->
-                    Chip(t, total == v, Modifier.weight(1f), col) { setTotal(v) }
+                    Chip(t, total == v, Modifier.weight(1f), col, height = 52.dp, textSize = 16) { setTotal(v) }
                 }
             }
 
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Store.PROFILES.forEach { p ->
-                    Box(Modifier.width(100.dp).height(30.dp).clip(RoundedCornerShape(10.dp))
-                        .background(if (p == profile) col.copy(alpha = .18f) else Color.Transparent)
-                        .border(1.dp, if (p == profile) col else C.Control, RoundedCornerShape(10.dp))
-                        .clickable { Store.setProfile(p) }, contentAlignment = Alignment.Center) {
-                        Tx(p, 11, if (p == profile) col else C.T2, FontWeight.SemiBold)
+                    Box(Modifier.height(48.dp).clip(RoundedCornerShape(16.dp))
+                        .background(if (p == profile) col.copy(alpha = .22f) else Color(0xFF0E1714))
+                        .border(1.dp, if (p == profile) col.copy(alpha = .7f) else C.Hair, RoundedCornerShape(16.dp))
+                        .clickable { Store.setProfile(p) }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                        Tx(p, 15, if (p == profile) col else C.T1, FontWeight.SemiBold)
                     }
                 }
             }

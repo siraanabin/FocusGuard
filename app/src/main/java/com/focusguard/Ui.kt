@@ -74,35 +74,35 @@ fun Tx(text: String, size: Int = 14, color: Color = C.T1, weight: FontWeight = F
 
 @Composable
 fun FgCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(18.dp)
+    val shape = RoundedCornerShape(24.dp)
     Column(
         modifier.fillMaxWidth().clip(shape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF111A20), C.Card)))
+            .background(Brush.verticalGradient(listOf(Color(0xFF101B17), Color(0xFF0C1412))))
             .border(1.dp, C.Hair, shape).padding(14.dp),
         content = content
     )
 }
 
 @Composable
-fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, color: Color = C.Mint, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (selected) color.copy(alpha = .14f) else Color.Transparent, label = "chip")
-    val shape = RoundedCornerShape(14.dp)
+fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, color: Color = C.Mint, height: Dp = 48.dp, textSize: Int = 14, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (selected) color.copy(alpha = .20f) else Color(0xFF0E1714), label = "chip")
+    val shape = RoundedCornerShape(16.dp)
     Box(
-        modifier.heightIn(min = 48.dp).clip(shape).background(bg)
+        modifier.heightIn(min = height).clip(shape).background(bg)
             .border(1.dp, if (selected) color.copy(alpha = .6f) else C.Control, shape)
             .clickable(onClick = onClick).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
-    ) { Tx(text, 14, if (selected) color else C.T2, FontWeight.SemiBold) }
+    ) { Tx(text, textSize, if (selected) color else C.T1, FontWeight.SemiBold) }
 }
 
 /** Chip that repeats while held: tap = once, hold = auto +/- faster */
 @Composable
 fun RepeatChip(text: String, modifier: Modifier = Modifier, color: Color = C.Mint, onStep: () -> Unit) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     val step by rememberUpdatedState(onStep)
     Box(
-        modifier.heightIn(min = 48.dp).clip(shape)
-            .border(1.dp, C.Control, shape)
+        modifier.heightIn(min = 54.dp).clip(shape).background(Color(0xFF0E1714))
+            .border(1.dp, C.Hair, shape)
             .pointerInput(Unit) {
                 detectTapGestures(onPress = {
                     step()
@@ -120,18 +120,18 @@ fun RepeatChip(text: String, modifier: Modifier = Modifier, color: Color = C.Min
                 })
             }.padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
-    ) { Tx(text, 14, C.T2, FontWeight.SemiBold) }
+    ) { Tx(text, 20, C.T1, FontWeight.SemiBold) }
 }
 
 @Composable
 fun PrimaryButton(text: String, color: Color, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(20.dp)
     Box(
-        modifier.fillMaxWidth().height(54.dp).clip(shape)
+        modifier.fillMaxWidth().height(60.dp).clip(shape)
             .background(if (enabled) color else C.Elev)
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center
-    ) { Tx(text, 16, if (enabled) C.OnMint else C.Muted, FontWeight.Bold) }
+    ) { Tx(text, 18, if (enabled) C.OnMint else C.Muted, FontWeight.Bold) }
 }
 
 @Composable
@@ -223,7 +223,7 @@ fun Ring(progress: Float, color: Color, ringSize: Dp, content: @Composable BoxSc
 }
 
 @Composable
-fun WheelPicker(items: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, rows: Int = 3, rowH: Dp = 48.dp) {
+fun WheelPicker(items: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, rows: Int = 3, rowH: Dp = 48.dp, textSize: Int = 32, accent: Color = C.Mint) {
     val n = items.size
     val half = rows / 2
     val state = rememberLazyListState(initialFirstVisibleItemIndex = n * 500 + selected - half)
@@ -248,17 +248,17 @@ fun WheelPicker(items: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
         }
     }
     Box(modifier.height(rowH * rows)) {
-        Box(Modifier.align(Alignment.Center).fillMaxWidth().height(rowH).clip(RoundedCornerShape(12.dp))
-            .background(C.Elev).border(1.dp, C.Mint.copy(alpha = .45f), RoundedCornerShape(12.dp)))
+        Box(Modifier.align(Alignment.Center).fillMaxWidth().height(rowH).clip(RoundedCornerShape(16.dp))
+            .background(Color(0xFF122019)).border(1.dp, accent.copy(alpha = .55f), RoundedCornerShape(16.dp)))
         LazyColumn(state = state, flingBehavior = fling, modifier = Modifier.fillMaxSize()) {
             items(n * 1000) { i ->
                 Box(Modifier.fillMaxWidth().height(rowH).graphicsLayer {
                     val pos = state.firstVisibleItemIndex + state.firstVisibleItemScrollOffset / rowPx
                     val dist = abs(i - (pos + half))
-                    alpha = (1f - 0.35f * dist).coerceAtLeast(0.2f)
-                    val s = (1f - 0.1f * dist).coerceAtLeast(0.7f)
+                    alpha = (1f - 0.34f * dist).coerceAtLeast(0.22f)
+                    val s = (1f - 0.17f * dist).coerceAtLeast(0.6f)
                     scaleX = s; scaleY = s
-                }, contentAlignment = Alignment.Center) { Tx(items[i % n], 30, C.T1, FontWeight.Bold, mono = true) }
+                }, contentAlignment = Alignment.Center) { Tx(items[i % n], textSize, C.T1, FontWeight.Bold, mono = true) }
             }
         }
     }
