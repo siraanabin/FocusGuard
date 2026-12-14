@@ -82,19 +82,21 @@ fun HomeScreen(onSchedules: () -> Unit) {
             }
         }
 
-        if (running) {
-            FgCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Tx("APP BLOCK · ${Store.sessionProfile().uppercase()}", 12, col, FontWeight.SemiBold, spacing = 1f)
-                        Tx(Fmt.timer(Store.remainingMs()), 28, C.T1, FontWeight.Bold, mono = true)
-                        Tx("Unlocks at ${Fmt.clock(Store.endWall())}", 12, C.T2)
+        FgCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Tx("App Block: ${Store.sessionProfile()}", 14, C.T1, FontWeight.SemiBold)
+                    if (running) {
+                        Tx("Status: ON · ${Fmt.timer(Store.remainingMs())} left · Unlocks ${Fmt.clock(Store.endWall())}", 12, C.Mint)
+                    } else {
+                        Tx("Status: OFF", 12, C.T2)
                     }
-                    Chip("+15m", false, color = col) { Store.extendBy(15, 1320) }
+                    Tx("Emergency exit: ${Store.exitsLeft()}", 12, C.Amber)
                 }
+                if (running) Chip("+15m", false, color = col) { Store.extendBy(15, 1320) }
             }
-            SafetyZone(allowUndo = true)
         }
+        if (running) SafetyZone(allowUndo = true)
         run {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("Full Lock", mode == Mode.FULL, Modifier.weight(1f), C.Mint) { modeIdx = 0 }
