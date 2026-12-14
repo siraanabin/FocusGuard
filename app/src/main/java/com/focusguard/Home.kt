@@ -105,16 +105,20 @@ fun HomeScreen(onSchedules: () -> Unit) {
             Segmented(listOf("Full Lock", "App Block"), modeIdx, listOf(C.Mint, modeColor(Mode.APP, profile)),
                 height = 58.dp, textSize = 17) { modeIdx = it }
             FgCard {
+                Box {
+                    Box(Modifier.align(Alignment.Center).fillMaxWidth().height(36.dp).clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF1C2A26)).border(1.dp, col.copy(alpha = .35f), RoundedCornerShape(14.dp)))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        WheelPicker((0..22).map { it.toString() }, h, { setTotal(it * 60 + m) }, rows = 3, rowH = 50.dp, textSize = 38, accent = col)
+                        WheelPicker((0..22).map { it.toString() }, h, { setTotal(it * 60 + m) }, rows = 5, rowH = 36.dp, textSize = 34, pill = false, accent = col)
                         Tx("hours", 14, C.Muted)
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        WheelPicker((0..59).map { "%02d".format(it) }, m, { setTotal(h * 60 + it) }, rows = 3, rowH = 50.dp, textSize = 38, accent = col)
+                        WheelPicker((0..59).map { "%02d".format(it) }, m, { setTotal(h * 60 + it) }, rows = 5, rowH = 36.dp, textSize = 34, pill = false, accent = col)
                         Tx("minutes", 14, C.Muted)
                     }
+                }
                 }
                 Spacer(Modifier.height(6.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

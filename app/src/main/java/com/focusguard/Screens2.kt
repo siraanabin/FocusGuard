@@ -251,23 +251,14 @@ fun ScheduleEditor(initial: Schedule, all: List<Schedule>, onDismiss: () -> Unit
             }
             FgCard {
                 Tx("START TIME", 12, C.Muted, FontWeight.SemiBold, spacing = 1.2f)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WheelPicker((0..23).map { "%02d".format(it) }, s.startMin / 60, { s = s.copy(startMin = it * 60 + s.startMin % 60) }, Modifier.weight(1f), rows = 3)
-                    WheelPicker((0..59).map { "%02d".format(it) }, s.startMin % 60, { s = s.copy(startMin = (s.startMin / 60) * 60 + it) }, Modifier.weight(1f), rows = 3)
-                }
+                TimeWheel(s.startMin, C.Mint) { s = s.copy(startMin = it) }
             }
             FgCard {
                 Tx("END TIME", 12, C.Muted, FontWeight.SemiBold, spacing = 1.2f)
                 val endMin = (s.startMin + s.durMin) % 1440
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    WheelPicker((0..23).map { "%02d".format(it) }, endMin / 60, { h ->
-                        var d = (h * 60 + endMin % 60) - s.startMin; if (d <= 0) d += 1440
-                        s = s.copy(durMin = d.coerceIn(1, 1320))
-                    }, Modifier.weight(1f), rows = 3)
-                    WheelPicker((0..59).map { "%02d".format(it) }, endMin % 60, { m ->
-                        var d = ((s.startMin + s.durMin) / 60 * 60 + m) - s.startMin; if (d <= 0) d += 1440
-                        s = s.copy(durMin = d.coerceIn(1, 1320))
-                    }, Modifier.weight(1f), rows = 3)
+                TimeWheel(endMin, C.Mint) { newEnd ->
+                    var d = newEnd - s.startMin; if (d <= 0) d += 1440
+                    s = s.copy(durMin = d.coerceIn(1, 1320))
                 }
                 Tx("Duration ${Fmt.dur(s.durMin)} · Ends ${Fmt.minOfDay(endMin)}", 14, C.Mint, FontWeight.SemiBold)
             }

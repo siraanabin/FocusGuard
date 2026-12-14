@@ -224,7 +224,7 @@ fun Ring(progress: Float, color: Color, ringSize: Dp, content: @Composable BoxSc
 }
 
 @Composable
-fun WheelPicker(items: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, rows: Int = 3, rowH: Dp = 48.dp, textSize: Int = 32, accent: Color = C.Mint) {
+fun WheelPicker(items: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, rows: Int = 3, rowH: Dp = 48.dp, textSize: Int = 32, accent: Color = C.Mint, pill: Boolean = true) {
     val n = items.size
     val half = rows / 2
     val state = rememberLazyListState(initialFirstVisibleItemIndex = n * 500 + selected - half)
@@ -249,15 +249,15 @@ fun WheelPicker(items: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
         }
     }
     Box(modifier.height(rowH * rows)) {
-        Box(Modifier.align(Alignment.Center).fillMaxWidth().height(rowH).clip(RoundedCornerShape(16.dp))
+        if (pill) Box(Modifier.align(Alignment.Center).fillMaxWidth().height(rowH).clip(RoundedCornerShape(16.dp))
             .background(Color(0xFF122019)).border(1.dp, accent.copy(alpha = .55f), RoundedCornerShape(16.dp)))
         LazyColumn(state = state, flingBehavior = fling, modifier = Modifier.fillMaxSize()) {
             items(n * 1000) { i ->
                 Box(Modifier.fillMaxWidth().height(rowH).graphicsLayer {
                     val pos = state.firstVisibleItemIndex + state.firstVisibleItemScrollOffset / rowPx
                     val dist = abs(i - (pos + half))
-                    alpha = (1f - 0.34f * dist).coerceAtLeast(0.22f)
-                    val s = (1f - 0.17f * dist).coerceAtLeast(0.6f)
+                    alpha = (1f - 0.38f * dist).coerceAtLeast(0.12f)
+                    val s = (1f - 0.18f * dist).coerceAtLeast(0.55f)
                     scaleX = s; scaleY = s
                 }, contentAlignment = Alignment.Center) { Tx(items[i % n], textSize, C.T1, FontWeight.Bold, mono = true) }
             }
@@ -286,6 +286,28 @@ fun Segmented(labels: List<String>, selected: Int, colors: List<Color>, modifier
                     Tx(label, textSize, if (i == selected) colors[i] else C.T1, FontWeight.SemiBold, single = true)
                 }
             }
+        }
+    }
+}
+
+/** iOS-style time-of-day wheel: hour, minute, AM/PM with one pill across. */
+@Composable
+fun TimeWheel(minOfDay: Int, accent: Color = C.Mint, onChange: (Int) -> Unit) {
+    val h24 = (minOfDay / 60) % 24
+    val h12 = (h24 + 11) % 12 + 1
+    val min = minOfDay % 60
+    val ampm = if (h24 < 12) 0 else 1
+    fun emit(h12v: Int, minv: Int, ampmv: Int) = onChange(((h12v % 12) + ampmv * 12) * 60 + minv)
+    Box {
+        Box(Modifier.align(Alignment.Center).fillMaxWidth().height(36.dp).clip(RoundedCornerShape(14.dp))
+            .background(Color(0xFF1C2A26)).border(1.dp, accent.copy(alpha = .35f), RoundedCornerShape(14.dp)))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            WheelPicker((1..12).map { it.toString() }, h12 - 1, { emit(it + 1, min, ampm) },
+                Modifier.weight(1f), rows = 5, rowH = 36.dp, textSize = 28, accent = accent, pill = false)
+            WheelPicker((0..59).map { "%02d".format(it) }, min, { emit(h12, it, ampm) },
+                Modifier.weight(1f), rows = 5, rowH = 36.dp, textSize = 28, accent = accent, pill = false)
+            WheelPicker(listOf("AM", "PM"), ampm, { emit(h12, min, it) },
+                Modifier.weight(1f), rows = 5, rowH = 36.dp, textSize = 24, accent = accent, pill = false)
         }
     }
 }
