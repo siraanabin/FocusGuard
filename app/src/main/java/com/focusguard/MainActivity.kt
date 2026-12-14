@@ -130,13 +130,13 @@ fun AppRoot() {
                     Modifier.weight(1f).height(62.dp).clickable { tab = i; showSched = false },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
                 ) {
-                    Box(Modifier.width(24.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (on) C.Mint else Color.Transparent))
-                    Spacer(Modifier.height(2.dp))
+                    Box(Modifier.clip(RoundedCornerShape(20.dp)).background(if (on) C.Mint.copy(alpha = .18f) else Color.Transparent).padding(horizontal = 18.dp, vertical = 4.dp)) {
                     when (i) {
                         0 -> Icon(Icons.Filled.Home, t, tint = if (on) C.Mint else C.Muted, modifier = Modifier.size(20.dp))
                         1 -> Icon(Icons.Filled.Lock, t, tint = if (on) C.Mint else C.Muted, modifier = Modifier.size(20.dp))
                         2 -> Tx("▥", 16, if (on) C.Mint else C.Muted, FontWeight.Bold)
                         else -> Icon(Icons.Filled.Settings, t, tint = if (on) C.Mint else C.Muted, modifier = Modifier.size(20.dp))
+                    }
                     }
                     Tx(t, 11, if (on) C.Mint else C.Muted, FontWeight.SemiBold)
                 }
