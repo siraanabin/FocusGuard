@@ -167,8 +167,10 @@ fun StatsScreen() {
     val week = mins.sum()
     val monthTotal = by.filterKeys { it.month == today.month && it.year == today.year }.values.sum()
     var started by remember { mutableStateOf(false) }
+    var monthOff by remember { mutableIntStateOf(0) }
+    val shownMonth = today.plusMonths(monthOff.toLong())
     LaunchedEffect(Unit) { started = true }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Tx("Focus Stats", 20, C.T1, FontWeight.Bold); Spacer(Modifier.weight(1f))
             Tx("Last 7 days", 12, C.T2, FontWeight.SemiBold)
@@ -182,13 +184,13 @@ fun StatsScreen() {
                 Tx("Collecting your baseline…", 16, C.T1, FontWeight.SemiBold)
                 Tx("Comes after a couple of days of use.", 12, C.Muted)
             } else {
-                Tx(Fmt.dur(rc.minutes.toInt()), 36, C.T1, FontWeight.Bold, mono = true)
+                Tx(Fmt.dur(rc.minutes.toInt()), 28, C.T1, FontWeight.Bold, mono = true)
                 Tx("−${rc.pct}% screen time vs baseline (${Fmt.durShort(rc.baseMin)}/day → ${Fmt.durShort(rc.curMin)}/day)", 13, C.Mint)
             }
         }
         FgCard {
             Tx("LOCKED THIS WEEK", 12, C.Muted, FontWeight.SemiBold, spacing = 1.2f)
-            Tx(Fmt.dur(week), 36, C.T1, FontWeight.Bold, mono = true)
+            Tx(Fmt.dur(week), 28, C.T1, FontWeight.Bold, mono = true)
             Tx("Streak: ${Store.streak()} days", 13, C.Mint)
         }
         FgCard {
@@ -196,7 +198,7 @@ fun StatsScreen() {
                 Tx("${days[sel].dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() }} ${days[sel].dayOfMonth} · ${Fmt.durShort(mins[sel])}", 12, C.Mint, mono = true) }
             Spacer(Modifier.height(10.dp))
             val maxM = maxOf(60, mins.max())
-            Row(Modifier.fillMaxWidth().height(130.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.fillMaxWidth().height(84.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                 days.forEachIndexed { i, d ->
                     val f by animateFloatAsState(if (started) mins[i] / maxM.toFloat() else 0f, tween(500 + i * 40), label = "bar")
                     Column(Modifier.weight(1f).fillMaxHeight().clickable { sel = i }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
@@ -208,23 +210,24 @@ fun StatsScreen() {
             }
         }
         FgCard {
-            Tx("${today.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${today.year}", 14, C.T1, FontWeight.SemiBold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextAction("‹") { monthOff-- }
+                Spacer(Modifier.weight(1f))
+                Tx("${shownMonth.month.name.lowercase().replaceFirstChar { it.uppercase() }} ${shownMonth.year}", 14, C.T1, FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                if (monthOff < 0) TextAction("›") { monthOff++ } else Tx("›", 14, C.Muted)
+            }
             Spacer(Modifier.height(6.dp))
-            val first = today.withDayOfMonth(1); val offset = first.dayOfWeek.value - 1
-            val len = today.lengthOfMonth()
-            val cells = offset + len; val rowsN = (cells + 6) / 7
-            for (r in 0 until rowsN) Row(Modifier.fillMaxWidth()) {
-                for (c in 0 until 7) {
-                    val day = r * 7 + c - offset + 1
-                    Box(Modifier.weight(1f).height(32.dp), contentAlignment = Alignment.Center) {
-                        if (day in 1..len) {
-                            val dt = first.withDayOfMonth(day); val done = (by[dt] ?: 0) > 0
-                            val isToday = dt == today
-                            Box(Modifier.size(28.dp).clip(CircleShape).background(if (done) C.Mint.copy(alpha = .2f) else Color.Transparent)
-                                .border(if (isToday) 1.dp else 0.dp, if (isToday) C.Mint else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
-                                Tx("$day", 12, if (done) C.Mint else C.T2, mono = true)
-                            }
-                        }
+            val first = shownMonth.withDayOfMonth(1); val len = shownMonth.lengthOfMonth()
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                for (day in 1..len) {
+                    val dt = first.withDayOfMonth(day); val done = (by[dt] ?: 0) > 0
+                    val isToday = dt == today
+                    Box(Modifier.weight(1f).height(26.dp).clip(RoundedCornerShape(6.dp))
+                        .background(if (done) C.Mint else C.BarOff)
+                        .border(if (isToday) 1.dp else 0.dp, if (isToday) C.Mint else Color.Transparent, RoundedCornerShape(6.dp)),
+                        contentAlignment = Alignment.Center) {
+                        Tx("$day", 8, if (done) C.OnMint else C.Muted, mono = true)
                     }
                 }
             }
