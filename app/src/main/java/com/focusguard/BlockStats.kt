@@ -54,7 +54,7 @@ fun BlockScreen() {
     val avg = remember { Usage.avgMinPerApp(ctx) }
     val col = modeColor(Mode.APP, profile)
     val locked = Store.isActive()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Tx("Block Rules", 20, C.T1, FontWeight.Bold); Spacer(Modifier.weight(1f))
             if (!locked) TextAction("+ Apps") { picker = 0 }
@@ -74,7 +74,7 @@ fun BlockScreen() {
         }
         FgCard {
             if (shown.isEmpty()) Tx("No apps yet. Tap + Apps.", 14, C.Muted)
-            shown.take(5).forEach { p ->
+            shown.take(4).forEach { p ->
                 val on = p in blocked
                 Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                     Padlock(on, if (on) col else C.Muted)
@@ -87,7 +87,7 @@ fun BlockScreen() {
                         colors = SwitchDefaults.colors(checkedTrackColor = col, checkedThumbColor = C.OnMint))
                 }
             }
-            if (shown.size > 5) Tx("+${shown.size - 5} more in the picker", 12, C.Muted)
+            if (shown.size > 4) Tx("+${shown.size - 4} more in the picker", 12, C.Muted)
         }
         FgCard {
             Row(verticalAlignment = Alignment.CenterVertically) {

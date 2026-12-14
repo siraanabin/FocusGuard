@@ -75,7 +75,7 @@ fun SettingsScreen(onSchedules: () -> Unit) {
     val miss = Perm.missing(ctx)
     fun open(i: Intent) { try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
     fun hoursLeft(key: String) = (Store.pendingOff(key) - System.currentTimeMillis() + 3599999) / 3600000
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Tx("Settings", 20, C.T1, FontWeight.Bold); Spacer(Modifier.weight(1f))
             Box(Modifier.clip(RoundedCornerShape(20.dp)).background((if (miss > 0) C.Amber else C.Mint).copy(alpha = .14f)).padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -242,7 +242,7 @@ fun ScheduleEditor(initial: Schedule, all: List<Schedule>, onDismiss: () -> Unit
     var error by remember { mutableStateOf<String?>(null) }
     var fix by remember { mutableStateOf<Schedule?>(null) }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(C.Canvas).verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxSize().background(C.Canvas).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Tx(if (initial.id.isEmpty()) "New schedule" else "Edit schedule", 20, C.T1, FontWeight.Bold)
             FgField(s.name, { s = s.copy(name = it.take(24)) }, "Name")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -301,7 +301,7 @@ fun Onboarding(onDone: () -> Unit) {
     val ctx = LocalContext.current
     var step by remember { mutableIntStateOf(0) }
     fun open(i: Intent) { try { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {} }
-    Column(Modifier.fillMaxSize().background(C.Canvas).verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Column(Modifier.fillMaxSize().background(C.Canvas).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Tx("STEP ${step + 1} OF 3", 12, C.Mint, FontWeight.Bold, spacing = 1.5f)
         when (step) {
             0 -> {

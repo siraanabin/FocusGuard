@@ -64,8 +64,8 @@ fun HomeScreen(onSchedules: () -> Unit) {
     val canStart = a11y && !noApps && (!Store.isActive() || (running && mode == Mode.FULL))
 
     Column(
-        Modifier.fillMaxSize().then(if (LocalDensity.current.fontScale > 1.05f) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 18.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        Modifier.fillMaxSize().then(if (LocalDensity.current.fontScale > 1.05f) Modifier else Modifier).padding(horizontal = 18.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Tx("FocusGuard", 20, C.T1, FontWeight.Bold)
