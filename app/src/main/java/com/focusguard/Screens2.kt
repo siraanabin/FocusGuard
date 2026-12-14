@@ -179,10 +179,7 @@ fun SchedulesScreen(onBack: () -> Unit) {
     fun applyEdit(old: Schedule, new: Schedule): Boolean {
         val others = list.filter { it.id != old.id }
         if (new.enabled && !Rules.valid(others + new)) { Toast.makeText(ctx, Rules.errorText(others + new), Toast.LENGTH_LONG).show(); return false }
-        val loosen = Rules.loosens(old, new)
-        val upd = if (loosen) old.copy(pend = Pending(System.currentTimeMillis() + 86_400_000L, "edit", new.copy(pend = null))) else new.copy(pend = null)
-        save(list.map { if (it.id == old.id) upd else it })
-        if (loosen) Toast.makeText(ctx, "Loosening takes effect in 24h", Toast.LENGTH_LONG).show()
+        save(list.map { if (it.id == old.id) new.copy(pend = null) else it })
         return true
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -207,7 +204,7 @@ fun SchedulesScreen(onBack: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Tx(s.name, 15, C.T1, FontWeight.Bold)
-                            Tx("${Fmt.minOfDay(s.startMin)} · ${Fmt.dur(s.durMin)} · ${if (s.mode == Mode.FULL) "Full" else s.profile}", 12, C.T2)
+                            Tx("${Fmt.minOfDay(s.startMin)} – ${Fmt.minOfDay((s.startMin + s.durMin) % 1440)} · ${Fmt.dur(s.durMin)} · ${if (s.mode == Mode.FULL) "Full" else s.profile}", 12, C.T2)
                             Tx((1..7).joinToString(" ") { if (it in s.days) Fmt.DAY_LETTERS[it - 1] else "·" }, 12, C.Mint, mono = true)
                         }
                         Switch(s.enabled, { on -> if (!locked()) applyEdit(s, s.copy(enabled = on)) },
@@ -220,10 +217,7 @@ fun SchedulesScreen(onBack: () -> Unit) {
                         TextAction("Duplicate", C.T2) { if (!locked()) { val c = s.copy(id = java.util.UUID.randomUUID().toString(), name = s.name + " copy", enabled = false, pend = null); save(list + c) } }
                         if (s.pend != null) TextAction("Cancel change", C.Mint) { save(list.map { if (it.id == s.id) s.copy(pend = null) else it }) }
                         TextAction("Delete", C.Danger) {
-                            if (!locked()) {
-                                if (s.enabled) { save(list.map { if (it.id == s.id) s.copy(pend = Pending(System.currentTimeMillis() + 86_400_000L, "delete", null)) else it }); Toast.makeText(ctx, "Deleting takes effect in 24h", Toast.LENGTH_LONG).show() }
-                                else save(list.filter { it.id != s.id })
-                            }
+                            if (!locked()) save(list.filter { it.id != s.id })
                         }
                     }
                 }
@@ -270,6 +264,7 @@ fun ScheduleEditor(initial: Schedule, all: List<Schedule>, onDismiss: () -> Unit
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Tx(Fmt.dur(s.durMin), 24, C.T1, FontWeight.Bold, mono = true) }
                 Chip("+15m", false, Modifier.width(80.dp)) { s = s.copy(durMin = (s.durMin + 15).coerceAtMost(1320)) }
             }
+            Tx("Ends at ${Fmt.minOfDay((s.startMin + s.durMin) % 1440)}", 14, C.Mint, FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 (1..7).forEach { d -> Chip(Fmt.DAY_LETTERS[d - 1], d in s.days, Modifier.weight(1f)) { s = s.copy(days = if (d in s.days) s.days - d else s.days + d) } }
             }
