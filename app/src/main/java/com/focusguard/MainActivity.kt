@@ -114,7 +114,7 @@ fun AppRoot() {
             if (showSched) SchedulesScreen { showSched = false }
             else when (tab) {
                 0 -> HomeScreen { showSched = true }
-                1 -> BlockScreen()
+                1 -> BlockScreen { showSched = true }
                 2 -> StatsScreen()
                 else -> SettingsScreen { showSched = true }
             }

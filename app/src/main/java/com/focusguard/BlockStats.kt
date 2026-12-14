@@ -44,7 +44,7 @@ import kotlinx.coroutines.*
 import kotlin.math.abs
 
 @Composable
-fun BlockScreen() {
+fun BlockScreen(onSchedules: () -> Unit = {}) {
     val ctx = LocalContext.current
     Store.rev
     val profile = Store.profile()
@@ -57,6 +57,7 @@ fun BlockScreen() {
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Tx("Block Rules", 20, C.T1, FontWeight.Bold); Spacer(Modifier.weight(1f))
+            TextAction("Schedules ›") { onSchedules() }
             if (!locked) TextAction("+ Apps") { picker = 0 }
         }
         if (locked) Tx("Locked during session — changes unlock when it ends.", 12, C.Amber)

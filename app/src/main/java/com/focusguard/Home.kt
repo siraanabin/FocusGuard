@@ -92,6 +92,8 @@ fun HomeScreen(onSchedules: () -> Unit) {
                         Tx("Status: OFF", 12, C.T2)
                     }
                     Tx("Emergency exit: ${Store.exitsLeft()}", 12, C.Amber)
+                    val nx = ScheduleEngine.next(Store.schedules())
+                    Tx(if (nx == null) "Schedule: none" else "Schedule: ${nx.first.name} · ${Fmt.clock(nx.second)}", 12, C.T2)
                 }
                 if (running) Chip("+15m", false, color = col) { Store.extendBy(15, 1320) }
             }
