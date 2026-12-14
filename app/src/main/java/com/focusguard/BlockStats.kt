@@ -25,6 +25,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.*
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -232,48 +233,73 @@ fun StatsScreen() {
     val today = java.time.LocalDate.now()
     val days = (6 downTo 0).map { today.minusDays(it.toLong()) }
     val mins = days.map { by[it] ?: 0 }
-    var sel by remember { mutableIntStateOf(6) }
     val week = mins.sum()
     val monthTotal = by.filterKeys { it.month == today.month && it.year == today.year }.values.sum()
     var started by remember { mutableStateOf(false) }
     var monthOff by remember { mutableIntStateOf(0) }
     val shownMonth = today.plusMonths(monthOff.toLong())
     LaunchedEffect(Unit) { started = true }
+    var mode by remember { mutableIntStateOf(0) } // 0 Weekly, 1 Monthly, 2 Yearly
+    val labels: List<String>
+    val values: List<Int>
+    val details: List<String>
+    when (mode) {
+        1 -> {
+            labels = listOf("Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec")
+            values = (1..12).map { m -> by.filterKeys { it.year == today.year && it.monthValue == m }.values.sum() }
+            details = labels.mapIndexed { i, l -> "$l ${today.year} · ${Fmt.durShort(values[i])}" }
+        }
+        2 -> {
+            val firstYear = minOf(today.year, by.keys.minOfOrNull { it.year } ?: today.year)
+            val years = (firstYear..today.year).toList()
+            labels = years.map { it.toString() }
+            values = years.map { y -> by.filterKeys { it.year == y }.values.sum() }
+            details = labels.mapIndexed { i, l -> "$l · ${Fmt.durShort(values[i])}" }
+        }
+        else -> {
+            labels = days.map { it.dayOfWeek.name.take(3).lowercase().replaceFirstChar { ch -> ch.uppercase() } }
+            values = mins
+            details = days.mapIndexed { i, d -> "${labels[i]} ${d.dayOfMonth} · ${Fmt.durShort(mins[i])}" }
+        }
+    }
+    val defaultSel = when (mode) { 1 -> today.monthValue - 1; else -> values.lastIndex }
+    var sel by remember(mode) { mutableIntStateOf(defaultSel) }
     Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Tx("Focus Stats", 20, C.T1, FontWeight.Bold); Spacer(Modifier.weight(1f))
-            Tx("Last 7 days", 12, C.T2, FontWeight.SemiBold)
-        }
+        Tx("Focus Stats", 20, C.T1, FontWeight.Bold)
         FgCard {
-            Tx("TIME RECLAIMED", 12, C.Muted, FontWeight.SemiBold, spacing = 1.2f)
-            if (!Usage.granted(ctx)) {
-                Tx("Allow Usage Access to see screen time, pickups and reclaimed time.", 13, C.T2)
-                TextAction("Open Usage Access settings") { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            } else if (rc == null) {
-                Tx("Collecting your baseline…", 16, C.T1, FontWeight.SemiBold)
-                Tx("Comes after a couple of days of use.", 12, C.Muted)
-            } else {
-                Tx(Fmt.dur(rc.minutes.toInt()), 28, C.T1, FontWeight.Bold, mono = true)
-                Tx("−${rc.pct}% screen time vs baseline (${Fmt.durShort(rc.baseMin)}/day → ${Fmt.durShort(rc.curMin)}/day)", 13, C.Mint)
+            Segmented(listOf("Weekly", "Monthly", "Yearly"), mode, listOf(C.Mint, C.Mint, C.Mint),
+                height = 44.dp, textSize = 13) { mode = it }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Column {
+                    Tx("Total locked", 12, C.Muted)
+                    Tx(Fmt.dur(values.sum()), 30, C.T1, FontWeight.Bold, mono = true)
+                }
+                Spacer(Modifier.weight(1f))
+                Tx(details.getOrElse(sel) { "" }, 12, C.Mint, FontWeight.SemiBold, mono = true)
             }
-        }
-        FgCard {
-            Tx("LOCKED THIS WEEK", 12, C.Muted, FontWeight.SemiBold, spacing = 1.2f)
-            Tx(Fmt.dur(week), 28, C.T1, FontWeight.Bold, mono = true)
-            Tx("Streak: ${Store.streak()} days", 13, C.Mint)
-        }
-        FgCard {
-            Row { Tx("Daily focus", 14, C.T1, FontWeight.SemiBold); Spacer(Modifier.weight(1f))
-                Tx("${days[sel].dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() }} ${days[sel].dayOfMonth} · ${Fmt.durShort(mins[sel])}", 12, C.Mint, mono = true) }
-            Spacer(Modifier.height(10.dp))
-            val maxM = maxOf(60, mins.max())
-            Row(Modifier.fillMaxWidth().height(84.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-                days.forEachIndexed { i, d ->
-                    val f by animateFloatAsState(if (started) mins[i] / maxM.toFloat() else 0f, tween(500 + i * 40), label = "bar")
-                    Column(Modifier.weight(1f).fillMaxHeight().clickable { sel = i }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                        Box(Modifier.fillMaxWidth().fillMaxHeight(f.coerceIn(0.02f, 1f) * 0.82f).clip(RoundedCornerShape(6.dp)).background(if (i == sel) C.Mint else C.BarOff))
+            Spacer(Modifier.height(8.dp))
+            val maxM = maxOf(60, values.max())
+            Row(Modifier.fillMaxWidth().height(118.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                values.forEachIndexed { i, v ->
+                    val f by animateFloatAsState(if (started) v / maxM.toFloat() else 0f, tween(500 + i * 40), label = "bar")
+                    Column(Modifier.weight(1f).fillMaxHeight().clickable { sel = i },
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+                        Box(Modifier.fillMaxWidth(0.78f).fillMaxHeight((f.coerceIn(0.04f, 1f) * 0.82f))
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(if (i == sel) Color(0xFFB9F5D8) else Color(0xFF27332E))
+                            .drawBehind {
+                                if (i == sel) {
+                                    val step = 9.dp.toPx()
+                                    var x = -size.height
+                                    while (x < size.width) {
+                                        drawLine(Color(0xFF14F1B2), Offset(x, size.height), Offset(x + size.height, 0f), strokeWidth = 3.dp.toPx())
+                                        x += step
+                                    }
+                                }
+                            })
                         Spacer(Modifier.height(4.dp))
-                        Tx(d.dayOfWeek.name.take(1), 12, C.Muted)
+                        Tx(labels[i], 10, if (i == sel) C.Mint else C.Muted, single = true)
                     }
                 }
             }
@@ -302,12 +328,24 @@ fun StatsScreen() {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FgCard(Modifier.weight(1f)) { Tx("Pickups today", 12, C.Muted); Tx(if (pickups >= 0) "$pickups" else "–", 18, C.T1, FontWeight.Bold, mono = true) }
-            FgCard(Modifier.weight(1f)) { Tx("Top distraction", 12, C.Muted); Tx(top, 14, C.T1, FontWeight.Bold) }
+            FgCard(Modifier.weight(1f)) {
+                Tx("Locked this week", 12, C.Muted)
+                Tx(Fmt.dur(week), 18, C.T1, FontWeight.Bold, mono = true)
+                Tx("Streak: ${Store.streak()} days", 12, C.Mint)
+            }
+            FgCard(Modifier.weight(1f)) {
+                Tx("Time reclaimed", 12, C.Muted)
+                if (!Usage.granted(ctx)) TextAction("Allow Usage Access") { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                else if (rc == null) Tx("Collecting baseline…", 13, C.T2)
+                else {
+                    Tx(Fmt.dur(rc.minutes.toInt()), 18, C.T1, FontWeight.Bold, mono = true)
+                    Tx("−${rc.pct}% screen time", 12, C.Mint)
+                }
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            FgCard(Modifier.weight(1f)) { Tx("This month", 12, C.Muted); Tx(Fmt.dur(monthTotal), 18, C.T1, FontWeight.Bold, mono = true) }
-            FgCard(Modifier.weight(1f)) { Tx("Daily average (7d)", 12, C.Muted); Tx(Fmt.dur(week / 7), 18, C.T1, FontWeight.Bold, mono = true) }
+            FgCard(Modifier.weight(1f)) { Tx("Pickups today", 12, C.Muted); Tx(if (pickups >= 0) "$pickups" else "–", 18, C.T1, FontWeight.Bold, mono = true) }
+            FgCard(Modifier.weight(1f)) { Tx("Top distraction", 12, C.Muted); Tx(top, 14, C.T1, FontWeight.Bold, single = true) }
         }
     }
 }
