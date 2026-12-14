@@ -16,8 +16,8 @@ android {
         applicationId = "com.focusguard.app"
         minSdk = 29
         targetSdk = 34
-        versionCode = 40
-        versionName = "0.8.0"
+        versionCode = 41
+        versionName = "0.8.1"
         // App UI is English-only; drop other locales from libraries.
         resConfigs("en")
     }

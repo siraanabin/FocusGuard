@@ -112,12 +112,12 @@ fun HomeScreen(onSchedules: () -> Unit) {
             FgCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        WheelPicker((0..22).map { it.toString() }, h, { setTotal(it * 60 + m) }, rows = 5, rowH = 42.dp, textSize = 32, accent = col)
+                        WheelPicker((0..22).map { it.toString() }, h, { setTotal(it * 60 + m) }, rows = 3, rowH = 54.dp, textSize = 40, accent = col)
                         Tx("hours", 14, C.Muted)
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        WheelPicker((0..59).map { "%02d".format(it) }, m, { setTotal(h * 60 + it) }, rows = 5, rowH = 42.dp, textSize = 32, accent = col)
+                        WheelPicker((0..59).map { "%02d".format(it) }, m, { setTotal(h * 60 + it) }, rows = 3, rowH = 54.dp, textSize = 40, accent = col)
                         Tx("minutes", 14, C.Muted)
                     }
                 }
