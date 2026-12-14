@@ -85,13 +85,19 @@ fun HomeScreen(onSchedules: () -> Unit) {
         FgCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Tx("App Block: ${if (running) Store.sessionProfile() else profile} · " + if (running) "ON ${Fmt.timer(Store.remainingMs())} · Unlocks ${Fmt.clock(Store.endWall())}" else "OFF", 13, if (running) C.Mint else C.T1, FontWeight.SemiBold)
-                    Tx("Emergency exit: ${Store.exitsLeft()}", 12, C.Amber)
+                    Tx(if (running) "${Store.sessionProfile()} · ON ${Fmt.timer(Store.remainingMs())}" else "App Block: $profile · OFF",
+                        13, if (running) C.Mint else C.T1, FontWeight.SemiBold, single = true)
+                    Tx(if (running) "Unlocks ${Fmt.clock(Store.endWall())} · Exit: ${Store.exitsLeft()}" else "Emergency exit: ${Store.exitsLeft()}", 12, C.Amber, single = true)
                     val nx = ScheduleEngine.next(Store.schedules())
-                    Tx(if (nx == null) "Schedule: none" else "Schedule: ${nx.first.name} · ${Fmt.clock(nx.second)}", 12, C.T2)
-                    if (running) { Spacer(Modifier.height(8.dp)); SafetyZone(allowUndo = true) }
+                    Tx(if (nx == null) "Schedule: none" else "Schedule: ${nx.first.name} · ${Fmt.clock(nx.second)}", 12, C.T2, single = true)
                 }
-                if (running) Chip("+15m", false, color = col) { Store.extendBy(15, 1320) }
+                if (running) {
+                    Spacer(Modifier.width(8.dp))
+                    Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Chip("+15m", false, Modifier.width(118.dp), col, height = 36.dp, textSize = 13) { Store.extendBy(15, 1320) }
+                        SafetyZone(allowUndo = true, compact = true)
+                    }
+                }
             }
         }
         run {

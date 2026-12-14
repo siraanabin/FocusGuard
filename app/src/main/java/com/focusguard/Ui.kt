@@ -177,13 +177,13 @@ fun Padlock(locked: Boolean, color: Color) {
 }
 
 @Composable
-fun HoldButton(label: String, color: Color, holdMs: Int, modifier: Modifier = Modifier, onDone: () -> Unit) {
+fun HoldButton(label: String, color: Color, holdMs: Int, modifier: Modifier = Modifier.fillMaxWidth(), height: Dp = 54.dp, textSize: Int = 15, onDone: () -> Unit) {
     val prog = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val cb by rememberUpdatedState(onDone)
     val shape = RoundedCornerShape(16.dp)
     Box(
-        modifier.fillMaxWidth().height(54.dp).clip(shape).border(1.dp, color, shape)
+        modifier.height(height).clip(shape).border(1.dp, color, shape)
             .pointerInput(Unit) {
                 detectTapGestures(onPress = {
                     val job = scope.launch { prog.animateTo(1f, tween(holdMs, easing = LinearEasing)); cb(); prog.snapTo(0f) }
@@ -194,7 +194,7 @@ fun HoldButton(label: String, color: Color, holdMs: Int, modifier: Modifier = Mo
         contentAlignment = Alignment.Center
     ) {
         Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(prog.value).background(color.copy(alpha = .3f)))
-        Tx(label, 15, color, FontWeight.Bold)
+        Tx(label, textSize, color, FontWeight.Bold, align = TextAlign.Center)
     }
 }
 

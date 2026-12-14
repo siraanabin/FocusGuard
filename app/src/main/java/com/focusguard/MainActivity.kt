@@ -5,6 +5,7 @@ import android.content.*
 import android.net.Uri
 import android.os.*
 import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.*
 import androidx.activity.compose.*
 import androidx.activity.result.contract.ActivityResultContracts
@@ -113,6 +114,19 @@ fun AppRoot() {
     val notif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { Store.touch() }
     LaunchedEffect(Unit) { if (Build.VERSION.SDK_INT >= 33) notif.launch(Manifest.permission.POST_NOTIFICATIONS) }
     if (onboard) { Onboarding { Store.setOnboarded(); onboard = false }; return }
+
+    var lastBack by remember { mutableLongStateOf(0L) }
+    BackHandler {
+        when {
+            showSched -> showSched = false
+            tab != 0 -> tab = 0
+            System.currentTimeMillis() - lastBack < 2000 -> (ctx as? ComponentActivity)?.finish()
+            else -> {
+                lastBack = System.currentTimeMillis()
+                Toast.makeText(ctx, "Press back again to exit", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(C.Canvas)) {
         Box(Modifier.weight(1f)) {

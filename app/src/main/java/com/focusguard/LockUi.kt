@@ -50,13 +50,20 @@ object NoToolbar : TextToolbar {
 }
 
 @Composable
-fun SafetyZone(allowUndo: Boolean) {
+fun SafetyZone(allowUndo: Boolean, compact: Boolean = false) {
     Store.rev
     val now by rememberNow(200)
     val exits = Store.exitsLeft()
     var confirm by remember { mutableStateOf(false) }
     val undoLeftMs = Store.undoUntil() - now
     when {
+        allowUndo && undoLeftMs > 0 && compact -> {
+            val shape = RoundedCornerShape(14.dp)
+            Box(Modifier.width(118.dp).height(44.dp).clip(shape).border(1.dp, C.Mint, shape).clickable { Store.undo() }, contentAlignment = Alignment.Center) {
+                Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth((undoLeftMs / 5000f).coerceIn(0f, 1f)).background(C.Mint.copy(alpha = .22f)))
+                Tx("Undo (${(undoLeftMs + 999) / 1000}s)", 13, C.Mint, FontWeight.Bold)
+            }
+        }
         allowUndo && undoLeftMs > 0 -> {
             FgCard {
                 Tx("Accidental lock?", 14, C.T1, FontWeight.SemiBold)
@@ -68,12 +75,13 @@ fun SafetyZone(allowUndo: Boolean) {
                 }
             }
         }
+        exits > 0 && compact -> HoldButton("Emergency Exit", C.Amber, 2000, Modifier.width(118.dp), height = 44.dp, textSize = 12) { confirm = true }
         exits > 0 -> Column {
             HoldButton("Hold 2s for Emergency Exit", C.Amber, 2000) { confirm = true }
             Spacer(Modifier.height(6.dp))
             Tx("$exits exit left this week · Resets Mon", 12, C.Muted, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         }
-        else -> OverrideFlow(now)
+        else -> OverrideFlow(now, compact)
     }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false }, containerColor = C.Elev,
@@ -87,9 +95,13 @@ fun SafetyZone(allowUndo: Boolean) {
 }
 
 @Composable
-fun OverrideFlow(now: Long) {
+fun OverrideFlow(now: Long, compact: Boolean = false) {
     val at = Store.overrideAt()
     var typed by remember { mutableStateOf("") }
+    if (at == 0L && compact) {
+        HoldButton("Override", C.Amber, 2000, Modifier.width(118.dp), height = 44.dp, textSize = 13) { Store.requestOverride() }
+        return
+    }
     if (at == 0L) {
         Column {
             HoldButton("Hold 2s to Request Override", C.Amber, 2000) { Store.requestOverride() }
