@@ -106,7 +106,7 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 height = 58.dp, textSize = 17) { modeIdx = it }
             FgCard {
                 Box {
-                    Box(Modifier.align(Alignment.Center).fillMaxWidth().height(36.dp).clip(RoundedCornerShape(14.dp))
+                    Box(Modifier.align(Alignment.Center).offset(y = (-11).dp).fillMaxWidth().height(36.dp).clip(RoundedCornerShape(14.dp))
                         .background(Color(0xFF1C2A26)).border(1.dp, col.copy(alpha = .35f), RoundedCornerShape(14.dp)))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
