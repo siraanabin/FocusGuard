@@ -111,22 +111,43 @@ fun OverrideFlow(now: Long, compact: Boolean = false) {
         return
     }
     val wait = 30_000 - (now - at)
-    FgCard(Modifier.border(1.dp, C.Amber.copy(alpha = .6f), RoundedCornerShape(18.dp))) {
-        if (wait > 0) {
-            Tx("Remember why you locked", 13, C.Muted)
-            Tx(Store.note().ifBlank { "Stay focused." }, 16, C.T1)
-            Spacer(Modifier.height(6.dp))
-            Tx("${(wait + 999) / 1000}s", 30, C.Amber, FontWeight.Bold, mono = true)
-        } else {
-            Tx("Type this code to unlock", 13, C.Muted)
-            Tx(Store.overrideCode().chunked(5).joinToString("-"), 18, C.Amber, FontWeight.Bold, mono = true)
-            Spacer(Modifier.height(8.dp))
-            CompositionLocalProvider(LocalTextToolbar provides NoToolbar) {
-                FgField(typed, { v ->
-                    typed = v.uppercase().filter { it in Store.CHARSET || it == '-' }.take(24)
-                    if (typed.replace("-", "") == Store.overrideCode()) { Store.endSession(false, true); Store.clearOverride() }
-                }, "XXXXX-XXXXX-XXXXX-XXXXX", mono = true, caps = true)
+    Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
+        val view = LocalView.current
+        SideEffect {
+            val window = (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+            window?.let {
+                it.setDimAmount(0.75f)
+                if (Build.VERSION.SDK_INT >= 31) {
+                    it.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    it.attributes = it.attributes.apply { blurBehindRadius = 48 }
+                }
             }
+        }
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(C.Elev)
+                .border(1.dp, C.Amber.copy(alpha = .6f), RoundedCornerShape(24.dp)).padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (wait > 0) {
+                Tx("Remember why you locked", 13, C.Muted)
+                Spacer(Modifier.height(6.dp))
+                Tx(Store.note().ifBlank { "Stay focused." }, 18, C.T1, FontWeight.SemiBold, align = TextAlign.Center)
+                Spacer(Modifier.height(10.dp))
+                Tx("${(wait + 999) / 1000}s", 44, C.Amber, FontWeight.Bold, mono = true)
+            } else {
+                Tx("Type this code to unlock", 13, C.Muted)
+                Spacer(Modifier.height(6.dp))
+                Tx(Store.overrideCode().chunked(5).joinToString("-"), 18, C.Amber, FontWeight.Bold, mono = true)
+                Spacer(Modifier.height(10.dp))
+                CompositionLocalProvider(LocalTextToolbar provides NoToolbar) {
+                    FgField(typed, { v ->
+                        typed = v.uppercase().filter { it in Store.CHARSET || it == '-' }.take(24)
+                        if (typed.replace("-", "") == Store.overrideCode()) { Store.endSession(false, true); Store.clearOverride() }
+                    }, "XXXXX-XXXXX-XXXXX-XXXXX", mono = true, caps = true)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            TextAction("Keep locked", C.Mint) { Store.clearOverride() }
         }
     }
 }
