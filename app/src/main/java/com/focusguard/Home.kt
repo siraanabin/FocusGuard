@@ -48,7 +48,7 @@ import kotlin.math.abs
 fun HomeScreen(onSchedules: () -> Unit) {
     val ctx = LocalContext.current
     Store.rev
-    val now by rememberNow(15000)
+    val now by rememberNow(1000)
     var total by rememberSaveable { mutableIntStateOf(90) }
     var modeIdx by rememberSaveable { mutableIntStateOf(0) }
     var note by rememberSaveable { mutableStateOf("") }
@@ -132,9 +132,11 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 }
             }
 
-            if (noteOpen) FgField(note, { note = it.take(60) }, "Why am I locking? (e.g. Finish thesis)")
-            else Box(Modifier.heightIn(min = 48.dp).clickable { noteOpen = true }, contentAlignment = Alignment.CenterStart) {
-                Tx("+ Add reason (optional)", 14, C.T2)
+            if (!running) {
+                if (noteOpen) FgField(note, { note = it.take(60) }, "Why am I locking? (e.g. Finish thesis)")
+                else Box(Modifier.heightIn(min = 48.dp).clickable { noteOpen = true }, contentAlignment = Alignment.CenterStart) {
+                    Tx("+ Add reason (optional)", 14, C.T2)
+                }
             }
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -159,7 +161,7 @@ fun HomeScreen(onSchedules: () -> Unit) {
         }
 
         val nx = ScheduleEngine.next(Store.schedules())
-        FgCard(Modifier.clickable { onSchedules() }) {
+        if (!running) FgCard(Modifier.clickable { onSchedules() }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Tx("Schedules", 12, C.Muted, FontWeight.SemiBold, spacing = 1f)
