@@ -140,9 +140,9 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Store.PROFILES.forEach { p ->
-                    Box(Modifier.weight(1f).height(32.dp).clip(RoundedCornerShape(10.dp))
+                    Box(Modifier.width(110.dp).height(32.dp).clip(RoundedCornerShape(10.dp))
                         .background(if (p == profile) col.copy(alpha = .18f) else Color.Transparent)
                         .border(1.dp, if (p == profile) col else C.Control, RoundedCornerShape(10.dp))
                         .clickable { Store.setProfile(p) }, contentAlignment = Alignment.Center) {
