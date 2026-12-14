@@ -94,11 +94,11 @@ fun HomeScreen(onSchedules: () -> Unit) {
                     Tx("Emergency exit: ${Store.exitsLeft()}", 12, C.Amber)
                     val nx = ScheduleEngine.next(Store.schedules())
                     Tx(if (nx == null) "Schedule: none" else "Schedule: ${nx.first.name} · ${Fmt.clock(nx.second)}", 12, C.T2)
+                    if (running) { Spacer(Modifier.height(8.dp)); SafetyZone(allowUndo = true) }
                 }
                 if (running) Chip("+15m", false, color = col) { Store.extendBy(15, 1320) }
             }
         }
-        if (running) SafetyZone(allowUndo = true)
         run {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("Full Lock", mode == Mode.FULL, Modifier.weight(1f), C.Mint) { modeIdx = 0 }
