@@ -49,8 +49,7 @@ class EyeReceiver : BroadcastReceiver() {
         Store.init(c)
         if (Store.eye() && c.getSystemService(PowerManager::class.java).isInteractive) {
             val fullLock = Store.isActive() && Store.mode() == Mode.FULL
-            if (fullLock || !EyeOverlay.show(c))
-                Notify.post(c, 4, "eye", "20-20-20 break", "Look 20 feet away for 20 seconds.")
+            if (!fullLock) EyeOverlay.show(c) // screen card only, never a notification
         }
         Eye.apply(c)
     }
