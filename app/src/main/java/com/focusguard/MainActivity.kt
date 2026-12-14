@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.draw.clip
@@ -134,7 +135,7 @@ fun AppRoot() {
                     when (i) {
                         0 -> Icon(Icons.Filled.Home, t, tint = if (on) C.Mint else C.Muted, modifier = Modifier.size(20.dp))
                         1 -> Icon(Icons.Filled.Lock, t, tint = if (on) C.Mint else C.Muted, modifier = Modifier.size(20.dp))
-                        2 -> Tx("▥", 16, if (on) C.Mint else C.Muted, FontWeight.Bold)
+                        2 -> Icon(Icons.Filled.DateRange, t, tint = if (on) C.Mint else C.Muted, modifier = Modifier.size(20.dp))
                         else -> Icon(Icons.Filled.Settings, t, tint = if (on) C.Mint else C.Muted, modifier = Modifier.size(20.dp))
                     }
                     }
