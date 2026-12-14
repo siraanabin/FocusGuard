@@ -85,12 +85,7 @@ fun HomeScreen(onSchedules: () -> Unit) {
         FgCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Tx("App Block: ${Store.sessionProfile()}", 14, C.T1, FontWeight.SemiBold)
-                    if (running) {
-                        Tx("Status: ON · ${Fmt.timer(Store.remainingMs())} left · Unlocks ${Fmt.clock(Store.endWall())}", 12, C.Mint)
-                    } else {
-                        Tx("Status: OFF", 12, C.T2)
-                    }
+                    Tx("App Block: ${Store.sessionProfile()} · " + if (running) "ON ${Fmt.timer(Store.remainingMs())} · Unlocks ${Fmt.clock(Store.endWall())}" else "OFF", 13, if (running) C.Mint else C.T1, FontWeight.SemiBold)
                     Tx("Emergency exit: ${Store.exitsLeft()}", 12, C.Amber)
                     val nx = ScheduleEngine.next(Store.schedules())
                     Tx(if (nx == null) "Schedule: none" else "Schedule: ${nx.first.name} · ${Fmt.clock(nx.second)}", 12, C.T2)
@@ -104,22 +99,18 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 Chip("Full Lock", mode == Mode.FULL, Modifier.weight(1f), C.Mint) { modeIdx = 0 }
                 Chip("App Block", mode == Mode.APP, Modifier.weight(1f), modeColor(Mode.APP, profile)) { modeIdx = 1 }
             }
-            Tx(
-                if (mode == Mode.FULL) "Blocks the entire phone except ${Store.whitelist().size} whitelisted apps"
-                else "Blocks $profile apps only", 12, C.Muted
-            )
 
             FgCard {
                 Tx("LOCK DURATION", 12, C.Muted, FontWeight.SemiBold, spacing = 1.2f)
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        WheelPicker((0..22).map { it.toString() }, h, { setTotal(it * 60 + m) }, rowH = 40.dp)
+                        WheelPicker((0..22).map { it.toString() }, h, { setTotal(it * 60 + m) }, rowH = 34.dp)
                         Tx("hours", 12, C.Muted)
                     }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        WheelPicker((0..59).map { "%02d".format(it) }, m, { setTotal(h * 60 + it) }, rowH = 40.dp)
+                        WheelPicker((0..59).map { "%02d".format(it) }, m, { setTotal(h * 60 + it) }, rowH = 34.dp)
                         Tx("minutes", 12, C.Muted)
                     }
                 }
@@ -142,7 +133,7 @@ fun HomeScreen(onSchedules: () -> Unit) {
 
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Store.PROFILES.forEach { p ->
-                    Box(Modifier.width(110.dp).height(32.dp).clip(RoundedCornerShape(10.dp))
+                    Box(Modifier.width(100.dp).height(30.dp).clip(RoundedCornerShape(10.dp))
                         .background(if (p == profile) col.copy(alpha = .18f) else Color.Transparent)
                         .border(1.dp, if (p == profile) col else C.Control, RoundedCornerShape(10.dp))
                         .clickable { Store.setProfile(p) }, contentAlignment = Alignment.Center) {
