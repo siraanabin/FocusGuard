@@ -139,6 +139,15 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 }
             }
 
+            val allowedMin = (1320 - Store.lockedLast24h()).coerceAtLeast(0)
+            PrimaryButton(if (mode == Mode.FULL) "Start Full Lock" else "Start App Block", col, canStart && allowedMin > 0) {
+                val dur = minOf(total, allowedMin)
+                Store.setLastTotal(dur)
+                if (running && mode == Mode.FULL) Store.endSession(completed = false)
+                Store.startSession(dur, mode, profile, note)
+                Perm.startService(ctx)
+                if (mode == Mode.FULL) ctx.startActivity(Intent(ctx, LockActivity::class.java))
+            }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Store.PROFILES.forEach { p ->
                     Box(Modifier.height(48.dp).clip(RoundedCornerShape(16.dp))
@@ -148,15 +157,6 @@ fun HomeScreen(onSchedules: () -> Unit) {
                         Tx(p, 15, if (p == profile) col else C.T1, FontWeight.SemiBold)
                     }
                 }
-            }
-            val allowedMin = (1320 - Store.lockedLast24h()).coerceAtLeast(0)
-            PrimaryButton(if (mode == Mode.FULL) "Start Full Lock" else "Start App Block", col, canStart && allowedMin > 0) {
-                val dur = minOf(total, allowedMin)
-                Store.setLastTotal(dur)
-                if (running && mode == Mode.FULL) Store.endSession(completed = false)
-                Store.startSession(dur, mode, profile, note)
-                Perm.startService(ctx)
-                if (mode == Mode.FULL) ctx.startActivity(Intent(ctx, LockActivity::class.java))
             }
             if (allowedMin <= 0) Tx("2h free time must stay in every 24h — no more lock today.", 12, C.Amber)
             else if (total > allowedMin) Tx("Only ${Fmt.durShort(allowedMin)} left — 2h must stay free in 24h.", 12, C.Amber)
