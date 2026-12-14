@@ -143,13 +143,17 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 }
             }
 
-            PrimaryButton(if (mode == Mode.FULL) "Start Full Lock" else "Start App Block", col, canStart) {
-                Store.setLastTotal(total)
+            val allowedMin = (1320 - Store.lockedLast24h()).coerceAtLeast(0)
+            PrimaryButton(if (mode == Mode.FULL) "Start Full Lock" else "Start App Block", col, canStart && allowedMin > 0) {
+                val dur = minOf(total, allowedMin)
+                Store.setLastTotal(dur)
                 if (running && mode == Mode.FULL) Store.endSession(completed = false)
-                Store.startSession(total, mode, profile, note)
+                Store.startSession(dur, mode, profile, note)
                 Perm.startService(ctx)
                 if (mode == Mode.FULL) ctx.startActivity(Intent(ctx, LockActivity::class.java))
             }
+            if (allowedMin <= 0) Tx("2h free time must stay in every 24h — no more lock today.", 12, C.Amber)
+            else if (total > allowedMin) Tx("Only ${Fmt.durShort(allowedMin)} left — 2h must stay free in 24h.", 12, C.Amber)
             if (!a11y) Tx("Enable the Accessibility service in Settings to start.", 12, C.Amber)
             else if (noApps) Tx("Pick at least one app to block in the Block tab.", 12, C.Amber)
         }
