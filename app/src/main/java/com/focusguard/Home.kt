@@ -61,7 +61,7 @@ fun HomeScreen(onSchedules: () -> Unit) {
     val running = Store.isActive() && Store.mode() == Mode.APP
     val noApps = mode == Mode.APP && Store.blocked(profile).isEmpty()
     val a11y = Perm.accessibilityOn(ctx)
-    val canStart = a11y && !noApps && !Store.isActive()
+    val canStart = a11y && !noApps && (!Store.isActive() || (running && mode == Mode.FULL))
 
     Column(
         Modifier.fillMaxSize().then(if (LocalDensity.current.fontScale > 1.05f) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(horizontal = 18.dp, vertical = 6.dp),
@@ -84,22 +84,18 @@ fun HomeScreen(onSchedules: () -> Unit) {
 
         if (running) {
             FgCard {
-                Tx("APP BLOCK · ${Store.sessionProfile().uppercase()}", 12, col, FontWeight.SemiBold, spacing = 1f)
-                Spacer(Modifier.height(6.dp))
-                Tx(Fmt.timer(Store.remainingMs()), 40, C.T1, FontWeight.Bold, mono = true)
-                Tx("Unlocks at ${Fmt.clock(Store.endWall())}", 13, C.T2)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Chip("+15m", false, color = col) { Store.extendBy(15, 1320) }
-                    Chip("Switch to Phone Lock", true, color = C.Mint) {
-                        Store.upgradeToFull()
-                        Perm.startService(ctx)
-                        ctx.startActivity(Intent(ctx, LockActivity::class.java))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Tx("APP BLOCK · ${Store.sessionProfile().uppercase()}", 12, col, FontWeight.SemiBold, spacing = 1f)
+                        Tx(Fmt.timer(Store.remainingMs()), 28, C.T1, FontWeight.Bold, mono = true)
+                        Tx("Unlocks at ${Fmt.clock(Store.endWall())}", 12, C.T2)
                     }
+                    Chip("+15m", false, color = col) { Store.extendBy(15, 1320) }
                 }
             }
             SafetyZone(allowUndo = true)
-        } else {
+        }
+        run {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("Full Lock", mode == Mode.FULL, Modifier.weight(1f), C.Mint) { modeIdx = 0 }
                 Chip("App Block", mode == Mode.APP, Modifier.weight(1f), modeColor(Mode.APP, profile)) { modeIdx = 1 }
@@ -149,6 +145,7 @@ fun HomeScreen(onSchedules: () -> Unit) {
 
             PrimaryButton(if (mode == Mode.FULL) "Start Full Lock" else "Start App Block", col, canStart) {
                 Store.setLastTotal(total)
+                if (running && mode == Mode.FULL) Store.endSession(completed = false)
                 Store.startSession(total, mode, profile, note)
                 Perm.startService(ctx)
                 if (mode == Mode.FULL) ctx.startActivity(Intent(ctx, LockActivity::class.java))
