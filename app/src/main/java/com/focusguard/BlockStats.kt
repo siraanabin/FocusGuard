@@ -53,13 +53,15 @@ fun BlockScreen() {
     var picker by remember { mutableStateOf<Int?>(null) }
     val avg = remember { Usage.avgMinPerApp(ctx) }
     val col = modeColor(Mode.APP, profile)
+    val locked = Store.isActive()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Tx("Block Rules", 20, C.T1, FontWeight.Bold); Spacer(Modifier.weight(1f))
-            TextAction("+ Apps") { picker = 0 }
+            if (!locked) TextAction("+ Apps") { picker = 0 }
         }
+        if (locked) Tx("Locked during session — changes unlock when it ends.", 12, C.Amber)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Store.PROFILES.forEach { p -> Chip(p, p == profile, Modifier.weight(1f), modeColor(Mode.APP, p)) { Store.setProfile(p) } }
+            Store.PROFILES.forEach { p -> Chip(p, p == profile, Modifier.weight(1f), modeColor(Mode.APP, p)) { if (!locked) Store.setProfile(p) } }
         }
         FgCard {
             if (shown.isEmpty()) Tx("No apps yet. Tap + Apps.", 14, C.Muted)
@@ -72,7 +74,7 @@ fun BlockScreen() {
                         Tx(Perm.label(ctx, p), 15, C.T1, FontWeight.SemiBold)
                         avg[p]?.let { Tx("${Fmt.durShort(it)}/day", 12, C.T2) }
                     }
-                    Switch(checked = on, onCheckedChange = { Store.setBlocked(profile, if (it) blocked + p else blocked - p) },
+                    Switch(checked = on, enabled = !locked, onCheckedChange = { Store.setBlocked(profile, if (it) blocked + p else blocked - p) },
                         colors = SwitchDefaults.colors(checkedTrackColor = col, checkedThumbColor = C.OnMint))
                 }
             }
@@ -84,7 +86,7 @@ fun BlockScreen() {
                     Tx("Essential Lock Whitelist", 14, C.T1, FontWeight.SemiBold)
                     Tx(Store.whitelist().joinToString(" · ") { Perm.label(ctx, it) }.ifBlank { "None selected" }, 12, C.T2)
                 }
-                TextAction("Manage (${Store.whitelist().size}/3)") { picker = 1 }
+                if (!locked) TextAction("Manage (${Store.whitelist().size}/3)") { picker = 1 }
             }
         }
         FgCard {
