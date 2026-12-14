@@ -130,6 +130,33 @@ fun SettingsScreen(onSchedules: () -> Unit) {
             }
         }
         FgCard {
+            Tx("BACKUP", 12, C.Muted, FontWeight.SemiBold, spacing = 1.2f)
+            Tx("Categories, schedules, stats and settings in one file. Keep it in Drive or anywhere safe.", 12, C.T2)
+            var bkMsg by remember { mutableStateOf<String?>(null) }
+            val exportLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+                if (uri != null) bkMsg = try {
+                    ctx.contentResolver.openOutputStream(uri)?.use { it.write(Store.backupJson().toByteArray()) }
+                    "Backup saved"
+                } catch (e: Exception) { "Export failed: ${e.message}" }
+            }
+            val importLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+                androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) bkMsg = try {
+                    if (Store.isActive()) "Stop the running lock first"
+                    else {
+                        val text = ctx.contentResolver.openInputStream(uri)?.bufferedReader()?.readText() ?: ""
+                        if (Store.restoreJson(text)) { Eye.apply(ctx); "Backup restored" } else "Not a FocusGuard backup file"
+                    }
+                } catch (e: Exception) { "Import failed: ${e.message}" }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Export backup", true) { exportLauncher.launch("focusguard-backup.json") }
+                Chip("Import backup", false) { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
+            }
+            bkMsg?.let { Tx(it, 12, C.Mint) }
+        }
+        FgCard {
             Tx("LOCK BEHAVIOR", 12, C.Muted, FontWeight.SemiBold, spacing = 1.2f)
             SwitchRow("Do Not Disturb during lock", null, Store.dnd()) { Store.setDnd(it) }
             SwitchRow("Prevent uninstall during lock", if (Store.pendingOff("guard") > 0) "Turning off in ${hoursLeft("guard")}h" else "Device admin. Turning off takes 24h.", Store.guard()) { on ->

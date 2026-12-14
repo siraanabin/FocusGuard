@@ -20,6 +20,51 @@ object Store {
     fun init(c: Context) { if (!::sp.isInitialized) sp = c.applicationContext.getSharedPreferences("fg", Context.MODE_PRIVATE) }
     fun touch() { rev++ }
 
+    /** Whole-app backup as JSON: every preference with its type. */
+    fun backupJson(): String {
+        val root = JSONObject().put("app", "FocusGuard").put("backup", 1)
+        val data = JSONObject()
+        for ((k, v) in sp.all) {
+            val e = JSONObject()
+            when (v) {
+                is String -> e.put("t", "s").put("v", v)
+                is Boolean -> e.put("t", "b").put("v", v)
+                is Int -> e.put("t", "i").put("v", v)
+                is Long -> e.put("t", "l").put("v", v)
+                is Float -> e.put("t", "f").put("v", v.toDouble())
+                is Set<*> -> e.put("t", "set").put("v", JSONArray(v.map { it.toString() }))
+                else -> continue
+            }
+            data.put(k, e)
+        }
+        return root.put("data", data).toString(2)
+    }
+
+    fun restoreJson(text: String): Boolean {
+        return try {
+            val root = JSONObject(text)
+            if (root.optString("app") != "FocusGuard") return false
+            val data = root.getJSONObject("data")
+            val ed = sp.edit().clear()
+            for (k in data.keys()) {
+                val e = data.getJSONObject(k)
+                when (e.getString("t")) {
+                    "s" -> ed.putString(k, e.getString("v"))
+                    "b" -> ed.putBoolean(k, e.getBoolean("v"))
+                    "i" -> ed.putInt(k, e.getInt("v"))
+                    "l" -> ed.putLong(k, e.getLong("v"))
+                    "f" -> ed.putFloat(k, e.getDouble("v").toFloat())
+                    "set" -> {
+                        val arr = e.getJSONArray("v"); val set = mutableSetOf<String>()
+                        for (i in 0 until arr.length()) set.add(arr.getString(i))
+                        ed.putStringSet(k, set)
+                    }
+                }
+            }
+            ed.apply(); touch(); true
+        } catch (_: Exception) { false }
+    }
+
     val DEFAULT_PROFILES = listOf("Deep Work", "Social Detox", "Sleep Mode")
     val PROFILES: List<String> get() = profiles()
     fun profiles(): List<String> {
