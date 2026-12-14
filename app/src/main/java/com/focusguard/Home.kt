@@ -106,8 +106,11 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 if (mode == Mode.FULL) "Blocks the entire phone except ${Store.whitelist().size} whitelisted apps"
                 else "Blocks $profile apps only", 12, C.Muted
             )
-            if (mode == Mode.APP) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Store.PROFILES.forEach { p -> Chip(p, p == profile, Modifier.weight(1f), col) { Store.setProfile(p) } }
+            Store.PROFILES.chunked(4).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    row.forEach { p -> Chip(p, p == profile, Modifier.weight(1f), col) { Store.setProfile(p) } }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
 
             FgCard {
@@ -134,12 +137,6 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 }
             }
 
-            if (!running) {
-                if (noteOpen) FgField(note, { note = it.take(60) }, "Why am I locking? (e.g. Finish thesis)")
-                else Box(Modifier.heightIn(min = 48.dp).clickable { noteOpen = true }, contentAlignment = Alignment.CenterStart) {
-                    Tx("+ Add reason (optional)", 14, C.T2)
-                }
-            }
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(15 to "15m", 30 to "30m", 60 to "1h", 120 to "2h", 240 to "4h").forEach { (v, t) ->

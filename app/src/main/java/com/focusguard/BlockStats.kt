@@ -60,8 +60,17 @@ fun BlockScreen() {
             if (!locked) TextAction("+ Apps") { picker = 0 }
         }
         if (locked) Tx("Locked during session — changes unlock when it ends.", 12, C.Amber)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Store.PROFILES.forEach { p -> Chip(p, p == profile, Modifier.weight(1f), modeColor(Mode.APP, p)) { if (!locked) Store.setProfile(p) } }
+        var newCat by remember { mutableStateOf("") }
+        Store.PROFILES.chunked(4).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                row.forEach { p -> Chip(p, p == profile, Modifier.weight(1f), modeColor(Mode.APP, p)) { if (!locked) Store.setProfile(p) } }
+                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+        if (!locked) Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { FgField(newCat, { newCat = it.take(20) }, "New category (max 8)") }
+            Chip("+ Add", false, color = col) { if (Store.addProfile(newCat)) { Store.setProfile(newCat.trim()); newCat = "" } }
+            if (Store.PROFILES.size > 1) Chip("Delete", false, color = C.Danger) { Store.removeProfile(profile) }
         }
         FgCard {
             if (shown.isEmpty()) Tx("No apps yet. Tap + Apps.", 14, C.Muted)
@@ -83,7 +92,7 @@ fun BlockScreen() {
         FgCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Tx("Essential Lock Whitelist", 14, C.T1, FontWeight.SemiBold)
+                    Tx("Whitelist · $profile", 14, C.T1, FontWeight.SemiBold)
                     Tx(Store.whitelist().joinToString(" · ") { Perm.label(ctx, it) }.ifBlank { "None selected" }, 12, C.T2)
                 }
                 if (!locked) TextAction("Manage (${Store.whitelist().size}/3)") { picker = 1 }

@@ -20,7 +20,24 @@ object Store {
     fun init(c: Context) { if (!::sp.isInitialized) sp = c.applicationContext.getSharedPreferences("fg", Context.MODE_PRIVATE) }
     fun touch() { rev++ }
 
-    val PROFILES = listOf("Deep Work", "Social Detox", "Sleep Mode")
+    val DEFAULT_PROFILES = listOf("Deep Work", "Social Detox", "Sleep Mode")
+    val PROFILES: List<String> get() = profiles()
+    fun profiles(): List<String> {
+        val raw = sp.getString("profiles", null)
+        return if (raw.isNullOrBlank()) DEFAULT_PROFILES else raw.split("\n").filter { it.isNotBlank() }
+    }
+    fun addProfile(name: String): Boolean {
+        val cur = profiles()
+        if (cur.size >= 8 || name.isBlank() || name in cur) return false
+        sp.edit().putString("profiles", (cur + name.trim()).joinToString("\n")).apply(); touch(); return true
+    }
+    fun removeProfile(name: String): Boolean {
+        val cur = profiles()
+        if (cur.size <= 1 || name !in cur) return false
+        sp.edit().putString("profiles", (cur - name).joinToString("\n")).apply()
+        if (profile() == name) setProfile((cur - name).first())
+        touch(); return true
+    }
     val DEFAULT_APPS = setOf(
         "com.instagram.android", "com.google.android.youtube", "com.zhiliaoapp.musically",
         "com.twitter.android", "com.reddit.frontpage"
@@ -150,8 +167,9 @@ object Store {
     fun blocked(p: String): Set<String> = sp.getStringSet("blk_$p", DEFAULT_APPS)!!.toSet()
     fun setApps(p: String, s: Set<String>) { sp.edit().putStringSet("apps_$p", s).apply(); touch() }
     fun setBlocked(p: String, s: Set<String>) { sp.edit().putStringSet("blk_$p", s).apply(); touch() }
-    fun whitelist(): Set<String> = sp.getStringSet("wl", emptySet())!!.toSet()
-    fun setWhitelist(s: Set<String>) { sp.edit().putStringSet("wl", s).apply(); touch() }
+    fun whitelist(p: String = profile()): Set<String> =
+        (sp.getStringSet("wl_$p", null) ?: sp.getStringSet("wl", emptySet()))!!.toSet()
+    fun setWhitelist(s: Set<String>, p: String = profile()) { sp.edit().putStringSet("wl_$p", s).apply(); touch() }
     fun initDefaults(c: Context) {
         if (sp.contains("wl")) return
         val s = HashSet<String>()
