@@ -65,7 +65,7 @@ fun HomeScreen(onSchedules: () -> Unit) {
 
     Column(
         Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Tx("FocusGuard", 20, C.T1, FontWeight.Bold)
@@ -85,7 +85,7 @@ fun HomeScreen(onSchedules: () -> Unit) {
         FgCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Tx("App Block: ${Store.sessionProfile()} · " + if (running) "ON ${Fmt.timer(Store.remainingMs())} · Unlocks ${Fmt.clock(Store.endWall())}" else "OFF", 13, if (running) C.Mint else C.T1, FontWeight.SemiBold)
+                    Tx("App Block: ${if (running) Store.sessionProfile() else profile} · " + if (running) "ON ${Fmt.timer(Store.remainingMs())} · Unlocks ${Fmt.clock(Store.endWall())}" else "OFF", 13, if (running) C.Mint else C.T1, FontWeight.SemiBold)
                     Tx("Emergency exit: ${Store.exitsLeft()}", 12, C.Amber)
                     val nx = ScheduleEngine.next(Store.schedules())
                     Tx(if (nx == null) "Schedule: none" else "Schedule: ${nx.first.name} · ${Fmt.clock(nx.second)}", 12, C.T2)
@@ -101,7 +101,7 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 listOf(0 to "Full Lock", 1 to "App Block").forEach { (idx, label) ->
                     val sel = modeIdx == idx
                     val segCol = if (idx == 0) C.Mint else modeColor(Mode.APP, profile)
-                    Box(Modifier.weight(1f).height(50.dp).clip(RoundedCornerShape(17.dp))
+                    Box(Modifier.weight(1f).height(46.dp).clip(RoundedCornerShape(17.dp))
                         .background(if (sel) segCol.copy(alpha = .24f) else Color.Transparent)
                         .clickable { modeIdx = idx }, contentAlignment = Alignment.Center) {
                         Tx(label, 17, if (sel) segCol else C.T1, FontWeight.SemiBold)
@@ -112,12 +112,12 @@ fun HomeScreen(onSchedules: () -> Unit) {
             FgCard {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        WheelPicker((0..22).map { it.toString() }, h, { setTotal(it * 60 + m) }, rows = 3, rowH = 54.dp, textSize = 40, accent = col)
+                        WheelPicker((0..22).map { it.toString() }, h, { setTotal(it * 60 + m) }, rows = 3, rowH = 50.dp, textSize = 38, accent = col)
                         Tx("hours", 14, C.Muted)
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        WheelPicker((0..59).map { "%02d".format(it) }, m, { setTotal(h * 60 + it) }, rows = 3, rowH = 54.dp, textSize = 40, accent = col)
+                        WheelPicker((0..59).map { "%02d".format(it) }, m, { setTotal(h * 60 + it) }, rows = 3, rowH = 50.dp, textSize = 38, accent = col)
                         Tx("minutes", 14, C.Muted)
                     }
                 }
@@ -135,7 +135,7 @@ fun HomeScreen(onSchedules: () -> Unit) {
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(15 to "15m", 30 to "30m", 60 to "1h", 120 to "2h", 240 to "4h").forEach { (v, t) ->
-                    Chip(t, total == v, Modifier.weight(1f), col, height = 52.dp, textSize = 16) { setTotal(v) }
+                    Chip(t, total == v, Modifier.weight(1f), col, height = 48.dp, textSize = 15) { setTotal(v) }
                 }
             }
 
@@ -150,7 +150,7 @@ fun HomeScreen(onSchedules: () -> Unit) {
             }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Store.PROFILES.forEach { p ->
-                    Box(Modifier.height(48.dp).clip(RoundedCornerShape(16.dp))
+                    Box(Modifier.height(44.dp).clip(RoundedCornerShape(16.dp))
                         .background(if (p == profile) col.copy(alpha = .22f) else Color(0xFF0E1714))
                         .border(1.dp, if (p == profile) col.copy(alpha = .7f) else C.Hair, RoundedCornerShape(16.dp))
                         .clickable { Store.setProfile(p) }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {

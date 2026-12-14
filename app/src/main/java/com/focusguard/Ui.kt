@@ -65,11 +65,11 @@ fun FocusTheme(content: @Composable () -> Unit) {
 
 @Composable
 fun Tx(text: String, size: Int = 14, color: Color = C.T1, weight: FontWeight = FontWeight.Medium, mono: Boolean = false,
-       align: TextAlign? = null, modifier: Modifier = Modifier, spacing: Float = 0f) {
+       align: TextAlign? = null, modifier: Modifier = Modifier, spacing: Float = 0f, single: Boolean = false) {
     val lv = Store.langV
     val shown = if (lv >= 0 && Store.lang() == "bn") Bn.tr(text) else text
     Text(shown, color = color, fontSize = size.sp, fontWeight = weight, textAlign = align, modifier = modifier,
-        fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default, letterSpacing = spacing.sp)
+        fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default, letterSpacing = spacing.sp, maxLines = if (single) 1 else Int.MAX_VALUE, softWrap = !single)
 }
 
 @Composable
@@ -90,9 +90,9 @@ fun Chip(text: String, selected: Boolean, modifier: Modifier = Modifier, color: 
     Box(
         modifier.heightIn(min = height).clip(shape).background(bg)
             .border(1.dp, if (selected) color.copy(alpha = .6f) else C.Control, shape)
-            .clickable(onClick = onClick).padding(horizontal = 14.dp),
+            .clickable(onClick = onClick).padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center
-    ) { Tx(text, textSize, if (selected) color else C.T1, FontWeight.SemiBold) }
+    ) { Tx(text, textSize, if (selected) color else C.T1, FontWeight.SemiBold, single = true) }
 }
 
 /** Chip that repeats while held: tap = once, hold = auto +/- faster */
@@ -127,7 +127,7 @@ fun RepeatChip(text: String, modifier: Modifier = Modifier, color: Color = C.Min
 fun PrimaryButton(text: String, color: Color, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(20.dp)
     Box(
-        modifier.fillMaxWidth().height(60.dp).clip(shape)
+        modifier.fillMaxWidth().height(56.dp).clip(shape)
             .background(if (enabled) color else C.Elev)
             .then(if (enabled) Modifier.clickable(onClick = onClick) else Modifier),
         contentAlignment = Alignment.Center
