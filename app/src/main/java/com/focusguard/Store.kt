@@ -38,6 +38,20 @@ object Store {
         if (profile() == name) setProfile((cur - name).first())
         touch(); return true
     }
+    fun renameProfile(old: String, new: String): Boolean {
+        val cur = profiles(); val n = new.trim()
+        if (old !in cur || n.isBlank() || (n != old && n in cur)) return false
+        if (n == old) return true
+        val e = sp.edit()
+        e.putString("profiles", cur.map { if (it == old) n else it }.joinToString("\n"))
+        listOf("apps_", "blk_", "wl_").forEach { pre ->
+            sp.getStringSet(pre + old, null)?.let { e.putStringSet(pre + n, it) }
+            e.remove(pre + old)
+        }
+        if (profile() == old) e.putString("profile", n)
+        if (sessionProfile() == old) e.putString("sProfile", n)
+        e.apply(); touch(); return true
+    }
     val DEFAULT_APPS = setOf(
         "com.instagram.android", "com.google.android.youtube", "com.zhiliaoapp.musically",
         "com.twitter.android", "com.reddit.frontpage"

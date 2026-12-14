@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -69,7 +70,7 @@ fun Tx(text: String, size: Int = 14, color: Color = C.T1, weight: FontWeight = F
     val lv = Store.langV
     val shown = if (lv >= 0 && Store.lang() == "bn") Bn.tr(text) else text
     Text(shown, color = color, fontSize = size.sp, fontWeight = weight, textAlign = align, modifier = modifier,
-        fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default, letterSpacing = spacing.sp, maxLines = if (single) 1 else Int.MAX_VALUE, softWrap = !single)
+        fontFamily = if (mono) FontFamily.Monospace else FontFamily.Default, letterSpacing = spacing.sp, maxLines = if (single) 1 else Int.MAX_VALUE, softWrap = !single, overflow = if (single) TextOverflow.Ellipsis else TextOverflow.Clip)
 }
 
 @Composable

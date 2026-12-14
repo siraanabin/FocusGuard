@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -154,13 +155,30 @@ fun HomeScreen(onSchedules: () -> Unit) {
                 Perm.startService(ctx)
                 if (mode == Mode.FULL) ctx.startActivity(Intent(ctx, LockActivity::class.java))
             }
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Store.PROFILES.forEach { p ->
-                    Box(Modifier.height(44.dp).clip(RoundedCornerShape(16.dp))
-                        .background(if (p == profile) col.copy(alpha = .22f) else Color(0xFF0E1714))
-                        .border(1.dp, if (p == profile) col.copy(alpha = .7f) else C.Hair, RoundedCornerShape(16.dp))
-                        .clickable { Store.setProfile(p) }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
-                        Tx(p, 15, if (p == profile) col else C.T1, FontWeight.SemiBold)
+            run {
+                val cats = Store.PROFILES
+                val selIdx = cats.indexOf(profile).coerceAtLeast(0)
+                val centerOff = with(LocalDensity.current) { ((358 - 138) / 2).dp.roundToPx() }
+                val catState = rememberLazyListState(initialFirstVisibleItemIndex = cats.size * 500 + selIdx, initialFirstVisibleItemScrollOffset = -centerOff)
+                LaunchedEffect(profile, cats.size) {
+                    val info = catState.layoutInfo
+                    if (info.totalItemsCount > 0) {
+                        val center = catState.firstVisibleItemIndex + 1
+                        val base = center - (center % cats.size) + selIdx
+                        val target = listOf(base - cats.size, base, base + cats.size).minByOrNull { kotlin.math.abs(it - center) } ?: base
+                        val off = -((info.viewportSize.width - with(LocalDensity.current) { 138.dp.roundToPx() }) / 2)
+                        catState.animateScrollToItem(target, off)
+                    }
+                }
+                LazyRow(state = catState, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    items(cats.size * 1000) { i ->
+                        val p = cats[i % cats.size]
+                        Box(Modifier.width(138.dp).height(44.dp).clip(RoundedCornerShape(16.dp))
+                            .background(if (p == profile) col.copy(alpha = .22f) else Color(0xFF0E1714))
+                            .border(1.dp, if (p == profile) col.copy(alpha = .7f) else C.Hair, RoundedCornerShape(16.dp))
+                            .clickable { Store.setProfile(p) }.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                            Tx(p, 15, if (p == profile) col else C.T1, FontWeight.SemiBold, single = true)
+                        }
                     }
                 }
             }

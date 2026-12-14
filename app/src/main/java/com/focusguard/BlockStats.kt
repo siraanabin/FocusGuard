@@ -54,6 +54,9 @@ fun BlockScreen(onSchedules: (Mode?) -> Unit = {}) {
     var picker by remember { mutableStateOf<Int?>(null) }
     var tab by remember { mutableIntStateOf(0) }
     var addOpen by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var renameOpen by remember { mutableStateOf(false) }
+    var renameText by remember { mutableStateOf("") }
     var delConfirm by remember { mutableStateOf(false) }
     var newCat by remember { mutableStateOf("") }
     val avg = remember { Usage.avgMinPerApp(ctx) }
@@ -62,8 +65,14 @@ fun BlockScreen(onSchedules: (Mode?) -> Unit = {}) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Tx("Block Rules", 20, C.T1, FontWeight.Bold); Spacer(Modifier.weight(1f))
-            TextAction("+ Category") { if (!locked) addOpen = true }
-            TextAction("Delete", C.Danger) { if (!locked && Store.PROFILES.size > 1) delConfirm = true }
+            Box {
+                TextAction("⋮", C.T1) { if (!locked) menuOpen = true }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }, containerColor = C.Elev) {
+                    DropdownMenuItem(text = { Tx("Add category", 14, C.T1) }, onClick = { menuOpen = false; addOpen = true })
+                    DropdownMenuItem(text = { Tx("Rename category", 14, C.T1) }, onClick = { menuOpen = false; renameText = profile; renameOpen = true })
+                    DropdownMenuItem(text = { Tx("Delete category", 14, C.Danger) }, onClick = { menuOpen = false; if (Store.PROFILES.size > 1) delConfirm = true })
+                }
+            }
         }
         if (locked) Tx("Locked during session — changes unlock when it ends.", 12, C.Amber)
         // Categories: always two lines, 4 per line (max 8)
@@ -157,6 +166,13 @@ fun BlockScreen(onSchedules: (Mode?) -> Unit = {}) {
             }
         },
         dismissButton = { TextAction("Cancel", C.T2) { addOpen = false } }
+    )
+    if (renameOpen) AlertDialog(
+        onDismissRequest = { renameOpen = false }, containerColor = C.Elev,
+        title = { Tx("Rename category", 18, C.T1, FontWeight.Bold) },
+        text = { FgField(renameText, { renameText = it.take(20) }, "Category name") },
+        confirmButton = { TextAction("Rename", C.Mint) { if (Store.renameProfile(profile, renameText)) renameOpen = false } },
+        dismissButton = { TextAction("Cancel", C.T2) { renameOpen = false } }
     )
     if (delConfirm) AlertDialog(
         onDismissRequest = { delConfirm = false }, containerColor = C.Elev,
